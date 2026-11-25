@@ -4,6 +4,7 @@ import { h, toast, keyOf, fromKey, addDays, relDay, fmtMin, fmtDur, DAY_SHORT } 
 import * as C from './chores.js';
 import * as CAL from './chores-cal.js';
 import * as HO from './house.js';
+import * as OT from './others.js';
 
 let ctx = null, seg = 'chores';
 export function initHome(c) { ctx = c; }
@@ -169,21 +170,21 @@ function supplySheet(x) {
 }
 function supplyRow(x, now) {
   const since = HO.sinceBought(x, now), usual = HO.usualDays(x), hint = HO.probablyLow(x, now);
-  const meta = [since != null ? `bought ${since === 0 ? 'today' : relDay(addDays(now, -since))}` : 'not bought yet', usual ? `lasts about ${plural(usual, 'day')}` : '', x.shared ? 'shared' : '', x.level !== 'ok' && x.shop && S().shopping?.[x.shop] ? 'on the list' : ''].filter(Boolean).join(' · ');
-  const set = (lv) => { const before = S(); ctx.update(s => HO.setLevel(s, x.id, lv, now)); ctx.render(); if (lv !== 'ok') toast(`${x.name} → shopping list`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
+  const meta = [since != null ? `bought ${since === 0 ? 'today' : relDay(addDays(now, -since))}` : 'not bought yet', usual ? `lasts about ${plural(usual, 'day')}` : '', x.shared ? 'shared' : '', x.level !== 'ok' ? 'to buy' : ''].filter(Boolean).join(' · ');
+  const set = (lv) => { const before = S(); ctx.update(s => HO.setLevel(s, x.id, lv, now)); ctx.render(); if (lv !== 'ok') toast(`${x.name}: to buy (Citrus and Zest see it)`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
   return h('div', { class: `ho-sup lv-${x.level}${hint ? ' hint' : ''}` },
     h('button', { class: 'ho-sic', 'aria-label': `Edit ${x.name}`, onClick: () => supplySheet(x) }, x.icon),
     h('div', { class: 'grow ho-smain' }, h('div', { class: 'name' }, x.name), h('div', { class: 'tiny dim' }, hint ? `Probably running low — ${meta}` : meta)),
     h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => h('button', { class: x.level === lv ? 'on' : '', 'aria-pressed': String(x.level === lv), title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }, lv === 'ok' ? '✓' : lv === 'low' ? '½' : '✕'))));
 }
-function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()), { dropRow: true })); ctx.render();
+function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()))); ctx.render();
   toast(`${x.name} stocked`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
 function suppliesView() {
   const now = new Date(), list = HO.supplyList(S(), now), need = list.filter(x => x.level !== 'ok'), have = new Set(list.map(x => x.name.toLowerCase()));
-  const out = [h('div', { class: 'small muted ch-lead' }, 'Soap, bin bags, gas and the rest. Mark one ½ (running low) or ✕ (out) and it goes on the shopping list; tick it off there and it is stocked again here.',
+  const out = [h('div', { class: 'small muted ch-lead' }, 'Soap, bin bags, gas and the rest. Mark one ½ (running low) or ✕ (out) and it shows as “to buy” here, on Today and in Citrus; tap ✓ when you have bought it.',
     need.length ? h('b', { class: 'ch-sum' }, ` ${need.length} to buy`) : list.length ? h('b', { class: 'ch-sum' }, ' all stocked') : null)];
   if (list.length) out.push(h('div', { class: 'card ho-supcard' }, list.map(x => supplyRow(x, now)),
-    need.length ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn sm grow', onClick: () => ctx.go('shop') }, `🛒 Open the shopping list (${need.length})`)) : null));
+    need.length ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('a', { class: 'btn sm grow', href: OT.zestLink('shop') }, `🛒 Shopping list in Zest`)) : null));
   const rest = HO.PRESETS.filter(([n]) => !have.has(n.toLowerCase()));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with what you keep at home'),
     h('div', { class: 'chips' }, rest.map(([n, ic]) => h('button', { class: 'chip', onClick: () => { ctx.update(s => HO.addSupply(s, { name: n, icon: ic, shared: HO.people(s).length > 0 })); ctx.render(); } }, `${ic} ${n}`)), h('button', { class: 'chip', onClick: () => supplySheet(null) }, '+ Your own'))));

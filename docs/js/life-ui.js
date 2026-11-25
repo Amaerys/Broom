@@ -1,4 +1,4 @@
-// Life tab: bills, renewals and subscriptions (paid ✓ moves a repeating one to its next date). The car has its own tab (car-ui.js).
+// Bills tab (view id 'life'): bills, renewals and subscriptions (paid ✓ moves a repeating one to its next date). The car is in Autolime.
 // Calamansi only reminds; nothing is paid from here.
 import { h, toast, keyOf, fromKey, fmtDate } from './util.js';
 import * as L from './life.js';
@@ -10,9 +10,7 @@ const field = (label, ...inputs) => h('div', { class: 'field' }, label ? h('labe
 const dmy = (k) => k ? fmtDate(fromKey(k)) : '—';
 export function lifePart() {}
 export function renderLife() {
-  const s = S(), alerts = L.carAlerts(s).length;
-  return [h('h1', {}, 'Life'), ...billsView(),
-    h('button', { class: 'card lf-tocar', onClick: () => ctx.go('car') }, h('span', { class: 'lf-ic' }, '🚗'), h('span', { class: 'grow' }, h('b', {}, 'The car has its own tab'), h('span', { class: 'tiny dim' }, alerts ? ` · ${alerts} thing${alerts === 1 ? '' : 's'} need you` : ' · service, papers, road trips')), h('span', {}, '→'))];
+  return [h('h1', {}, 'Bills'), ...billsView()];
 }
 
 // ───────────────────────── bills
@@ -49,5 +47,3 @@ function billSheet(b) {
       !isNew ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); box.close(); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);
   box.box.classList.add('ch-sheet');
 }
-
-// ───────────────────────── the car: care plan, readings, visits, fuel, papers

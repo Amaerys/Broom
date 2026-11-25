@@ -1,6 +1,5 @@
 // Made-up home data and a shifts.json shaped like Mandarin's, for the tests. Never real names, numbers or addresses.
 // The month: day shifts (D1 08:00–20:00) on weekdays, Fri/Sat off, nights 19–21/11 (a stretch of three), off 22/11, leave 25/11.
-import { STARTERS } from '../docs/js/kitchen.js';
 const d = (n) => `2026-11-${String(n).padStart(2, '0')}`;
 const myDays = [];
 for (let n = 9; n <= 30; n++) {
@@ -15,8 +14,9 @@ export const shifts = { app: 'mandarin', contract: 2, updatedAt: '2026-11-16T05:
   legend: { D1: { label: 'Day · Upper Village', site: 'Upper Village', type: 'D', start: '08:00', end: '20:00' }, N1: { label: 'Night · Upper Village', site: 'Upper Village', type: 'N', start: '20:00', end: '08:00' } } };
 
 const at = Date.parse('2026-11-10T10:00:00Z');
-const recipes = {};
-STARTERS.forEach((r, i) => { const id = `r${i}`; recipes[id] = { ...r, id, steps: r.steps, tags: r.tags || [], fav: i === 0, keeps: r.keeps || 0, batch: !!r.batch, freezes: !!r.freezes, light: !!r.light, kcal: r.kcal || 0, protein: r.protein || 0, note: '', at }; });
+// Since 2.0 the kitchen and the car are Zest's and Autolime's: these records stand for the old copy that stays in Calamansi's
+// file until it is cleared (Settings › Backup and data). Nothing on screen may show them.
+const recipes = { r0: { id: 'r0', title: 'Old test omelette', icon: '🍳', ingredients: [], steps: [], tags: [], at }, r1: { id: 'r1', title: 'Old test salmon', icon: '🐟', ingredients: [], steps: [], tags: [], at } };
 export const state = {
   app: 'calamansi', version: 1, updatedAt: at,
   chores: {
@@ -53,5 +53,6 @@ export const state = {
     care: { oil: { last: '2026-07-20', lastKm: 41500, count: 3 }, rotate: { last: '2026-07-20', lastKm: 41500 }, airFilter: { last: '2025-12-01', lastKm: 33000 }, battery: { last: '2025-11-01' }, wash: { last: d(10) } },
     fuel: [{ date: d(1), litres: 40, cost: 93.2, km: 47000, full: true }, { date: d(8), litres: 45, cost: 104.85, km: 47600, full: true }],
     log: [{ date: '2026-07-20', km: 41500, items: ['oil', 'rotate'], cost: 260, place: 'Test workshop', note: '', what: 'care' }], at } },
+  supplies: { h1: { id: 'h1', name: 'Dish soap', icon: '🧴', level: 'low', lowAt: d(15), bought: [d(1)], shared: false, at }, h2: { id: 'h2', name: 'Toilet paper', icon: '🧻', level: 'ok', bought: [d(5)], shared: false, at } },
   deleted: {}, stamps: {}, migrated: { from: 'citrus', at, counts: { chores: 4 } }, settings: {},
 };

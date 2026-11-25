@@ -1,9 +1,9 @@
 // The flat (1.5): who lives there with you, and the household supplies that run out (soap, bin bags, gas). Pure functions, no DOM.
 // Flatmates live in settings.house.people (merged as one setting); you are always 'me'. Chore turns are on each chore (chores.js).
-// Supplies are their own records (state.supplies): when one runs low it goes onto the shopping list as a Household item, and ticking
-// that item off marks the supply bought again. Calamansi never shares names or anything else about flatmates outside your own Drive.
+// Supplies are their own records (state.supplies). Since 2.0 the shopping list is Zest's: a supply marked low or out is published in
+// status.json (extra.supplies.need) for Zest to put on its list, and what Zest reports bought (extra.shopping.bought) stocks it again.
+// Calamansi never shares names or anything else about flatmates outside your own Drive.
 import { keyOf, fromKey, startOfDay } from './util.js';
-import * as K from './kitchen.js';
 import * as C from './chores.js';
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
@@ -47,8 +47,10 @@ export const PRESETS = [
   ['Kitchen roll', '🧻'], ['Air freshener', '🌸'], ['Batteries', '🔋'], ['Fabric softener', '🫧'],
 ];
 export function cleanSupply(x) {
-  return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 8) || '🧴', level: LEVELS.some(l => l[0] === x.level) ? x.level : 'ok',
-    bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared, shop: typeof x.shop === 'string' ? x.shop : '', at: Date.now() };
+  const level = LEVELS.some(l => l[0] === x.level) ? x.level : 'ok';
+  return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 8) || '🧴', level,
+    bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared,
+    lowAt: level !== 'ok' && isKey(x.lowAt) ? x.lowAt : '', at: Date.now() };   // lowAt: the day it was marked low/out (a buy on or after it stocks it)
 }
 export function addSupply(s, x) {
   const c = cleanSupply(x); if (!c.name) return s;
@@ -72,33 +74,25 @@ export const supplyList = (s, now = new Date()) => Object.values(s.supplies || {
   .sort((a, b) => RANK[a.level] - RANK[b.level] || (probablyLow(b, now) - probablyLow(a, now)) || a.name.localeCompare(b.name));
 export const needed = (s) => supplyList(s).filter(x => x.level !== 'ok');
 
-/** Set how much is left. Low or out puts it on the shopping list once (Household); back to "got it" takes it off again if not bought. */
+/** Set how much is left. Low or out is remembered from that day; Citrus and Zest see it in status.json. */
 export function setLevel(s, id, level, now = new Date()) {
   const x = s.supplies?.[id]; if (!x) return s;
-  let out = updateSupply(s, id, { level });
-  const onList = x.shop && out.shopping?.[x.shop] && !out.shopping[x.shop].done;
-  if (level !== 'ok' && !onList) {
-    const sid = 's' + uid();
-    out = K.addShop(out, { id: sid, name: x.name, cat: 'home', from: 'supplies', supply: id }, now);
-    out = updateSupply(out, id, { shop: sid });
-  } else if (level === 'ok' && onList) { out = K.removeShop(out, x.shop); out = updateSupply(out, id, { shop: '' }); }
-  return out;
+  return updateSupply(s, id, { level, lowAt: level === 'ok' ? '' : x.level !== 'ok' && x.lowAt ? x.lowAt : keyOf(now) });
 }
-/** Bought (from the supplies list, or by ticking it off on the shopping list). */
-export function markBought(s, id, date = keyOf(new Date()), { dropRow = false } = {}) {
+/** Bought: stocked again, and the day goes in its history (how long it lasts). */
+export function markBought(s, id, date = keyOf(new Date())) {
   const x = s.supplies?.[id]; if (!x) return s;
-  let out = s;
-  if (dropRow && x.shop && out.shopping?.[x.shop] && !out.shopping[x.shop].done) out = K.removeShop(out, x.shop);   // bought without the list: its row goes
-  return updateSupply(out, id, { level: 'ok', bought: [...(x.bought || []), date], shop: '' });
+  return updateSupply(s, id, { level: 'ok', bought: [...(x.bought || []), date], lowAt: '' });
 }
-/** Delete a supply, and its row on the shopping list if it is still open. */
-export function removeSupply(s, id) {
-  const x = s.supplies?.[id]; let out = s;
-  if (x?.shop && out.shopping?.[x.shop] && !out.shopping[x.shop].done) out = K.removeShop(out, x.shop);
-  return deleteSupply(out, id);
-}
-/** A shopping-list row was ticked: if it came from a supply, that supply is stocked again. */
-export function shopTicked(s, shopId, now = new Date()) {
-  const row = s.shopping?.[shopId]; if (!row || row.from !== 'supplies' || !row.supply) return s;
-  return s.supplies?.[row.supply] ? markBought(s, row.supply, keyOf(now)) : s;
+export const removeSupply = (s, id) => deleteSupply(s, id);
+const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, ' ').trim();
+/** Zest reported what was bought ([{name, date}]): a supply waiting to be bought with the same name, bought on or after the day it
+ *  was marked, is stocked again. Returns the state and the names it stocked. */
+export function boughtFrom(s, bought) {
+  let out = s; const done = [];
+  for (const x of needed(s)) {
+    const hit = (bought || []).filter(b => norm(b.name) === norm(x.name) && (!x.lowAt || b.date >= x.lowAt)).map(b => b.date).sort().pop();
+    if (hit) { out = markBought(out, x.id, hit); done.push(x.name); }
+  }
+  return { state: out, stocked: done };
 }

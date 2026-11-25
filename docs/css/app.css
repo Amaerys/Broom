@@ -180,7 +180,7 @@ nav.tabs button.active { color: var(--orange); }
   nav.tabs button.active { background: var(--orange-soft); }
   nav.tabs button svg { width: 20px; height: 20px; }
   nav.tabs::before { content: "Calamansi"; position: absolute; top: 26px; left: 24px; font-weight: 800; font-size: 18px; letter-spacing: -.02em; color: var(--text); }
-  nav.tabs::after { content: "1–5 tabs · / search · a add to list · ? all shortcuts"; position: absolute; bottom: 18px; left: 24px; right: 12px; color: var(--dim); font-size: 11.5px; line-height: 1.4; }
+  nav.tabs::after { content: "1–3 tabs · / search · s supplies · ? all shortcuts"; position: absolute; bottom: 18px; left: 24px; right: 12px; color: var(--dim); font-size: 11.5px; line-height: 1.4; }
   .topbar .brand { display: none; }
   .sheet { border-radius: 20px; max-width: 640px; margin-bottom: 4vh; }
   .sheet-bg { align-items: center; }
@@ -1413,3 +1413,16 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 3px; le
 .ho-bar { height: 10px; border-radius: 999px; background: var(--card2); overflow: hidden; } .ho-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--sig-app), var(--sig)); }
 .ho-trow b { text-align: right; }
 :root[data-ui="arcade"] .ho-lv, :root[data-ui="arcade"] .ho-turn, :root[data-ui="arcade"] .ho-av, :root[data-ui="arcade"] .ho-sic, :root[data-ui="arcade"] .ho-bar { border-radius: 4px; }
+
+/* ════════════════════════════════════════ Today: the cards from Zest and Autolime (2.0) — whole card is a link to that app */
+a.card.td-app { display: block; color: inherit; text-decoration: none; }
+a.card.td-app:not(:has(.row)) { display: flex; align-items: center; gap: 12px; }
+.td-app .td-app-ic { width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; display: grid; place-items: center; font-size: 18px; }
+.td-app .row { align-items: center; gap: 10px; margin-bottom: 4px; }
+.td-zest { border-color: color-mix(in srgb, #ffc21a 45%, var(--line)); }
+.td-zest .td-app-ic { background: color-mix(in srgb, #ffc21a 22%, var(--card2)); }
+.td-autolime { border-color: color-mix(in srgb, #b6f23a 45%, var(--line)); }
+.td-autolime .td-app-ic { background: color-mix(in srgb, #b6f23a 22%, var(--card2)); }
+.td-app .td-line { overflow-wrap: anywhere; }
+a.card.td-app:hover { border-color: var(--sig); }
+:root[data-ui="arcade"] .td-app .td-app-ic { border-radius: 4px; }

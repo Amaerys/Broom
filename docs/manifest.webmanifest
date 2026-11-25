@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Calamansi",
   "short_name": "Calamansi",
-  "description": "Home, kitchen and daily life around your shifts: chores, recipes with air-fryer and oven times, a meal planner for 12-hour days and nights, the fridge, the shopping list, bills and the car. The home app of the citrus family.",
+  "description": "Home and daily life around your shifts: chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. The home app of the citrus family; food is in Zest, the car in Autolime.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -14,7 +14,6 @@
   "lang": "en",
   "dir": "ltr",
   "categories": [
-    "food",
     "lifestyle",
     "productivity"
   ],
@@ -22,9 +21,9 @@
   "theme_color": "#0f1712",
   "shortcuts": [
     {
-      "name": "Add to the shopping list",
-      "short_name": "Add to list",
-      "url": "./index.html?do=add",
+      "name": "New chore",
+      "short_name": "New chore",
+      "url": "./index.html?do=chore",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -34,9 +33,9 @@
       ]
     },
     {
-      "name": "Plan meals",
-      "short_name": "Plan meals",
-      "url": "./index.html?do=plan",
+      "name": "Household supplies",
+      "short_name": "Supplies",
+      "url": "./index.html?do=supplies",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -46,21 +45,9 @@
       ]
     },
     {
-      "name": "The fridge",
-      "short_name": "Fridge",
-      "url": "./index.html?do=fridge",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Chores",
-      "short_name": "Chores",
-      "url": "./index.html?do=chores",
+      "name": "Bills",
+      "short_name": "Bills",
+      "url": "./index.html?do=bills",
       "icons": [
         {
           "src": "icons/icon-192.png",

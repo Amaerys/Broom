@@ -1,16 +1,11 @@
-// Calamansi's logic without a browser: your day from Mandarin's shifts.json, chores around shifts, recipes and the planner (quick on
-// day shifts, packed and batch-cooked for nights, light before sleep), the shopping list from meals, the fridge, bills, the car, the
-// hub file for Citrus, the migration from Citrus and the merge of two devices. Made-up data only. Run: node test/calamansi.mjs
+// Calamansi's logic without a browser: your day from Mandarin's shifts.json, chores around shifts and shared with flatmates,
+// household supplies, bills, the hub file for Citrus, the links and cards for Zest and Autolime, the migration from Citrus and the
+// merge of two devices. Made-up data only. Run: node test/calamansi.mjs
 import * as R from '../docs/js/roster.js';
 import * as D from '../docs/js/day.js';
 import * as C from '../docs/js/chores.js';
-import * as K from '../docs/js/kitchen.js';
 import * as L from '../docs/js/life.js';
-import * as CC from '../docs/js/carcare.js';
-import * as PO from '../docs/js/policy.js';
-import * as N from '../docs/js/nutrition.js';
 import * as HO from '../docs/js/house.js';
-import { POLICY_TEXT } from './policy-sample.mjs';
 import * as HUB from '../docs/js/hub.js';
 import * as MIG from '../docs/js/migrate.js';
 import * as CZ from '../docs/js/custom.js';
@@ -25,6 +20,7 @@ const day = (n) => new Date(2026, 10, n), k = (n) => `2026-11-${String(n).padSta
 const S0 = sanitize(JSON.parse(JSON.stringify(state)));
 const OWN = ['airfryer', 'oven', 'microwave'];
 
+import * as OT from '../docs/js/others.js';
 console.log('your day from Mandarin');
 check(R.set(shifts, { keep: false }), 'shifts.json is accepted');
 check(D.dayKind(day(16)).kind === 'day' && D.dayKind(day(16)).long, 'a D1 day is a long day shift');
@@ -46,85 +42,7 @@ s = C.moveDone(s, 'c1', k(16), k(15)); check(s.chores.c1.lastDone === k(15) && !
 check(C.doneSince(S0, k(15)) === 1 && C.doneSince(S0, k(1)) === 5, 'chores done since a date count every tick');
 check(C.dueSoon(S0, NOW).some(x => x.c.id === 'c1' && x.late === 2), 'laundry is two days late');
 
-console.log('recipes and ingredients');
-check(JSON.stringify(K.parseIngredient('1½ cups rice')) === JSON.stringify({ item: 'rice', qty: 1.5, unit: 'cup' }), 'fractions and units are read');
-check(K.parseIngredient('500g mince').qty === 500 && K.parseIngredient('٢ eggs').qty === 2, '“500g” and Arabic digits are read');
-check(K.parseIngredient('Salt').qty === 0 && K.parseIngredient('  ') === null, 'a plain item has no amount; blank is nothing');
-check(K.qtyText(1500, 'g') === '1.5 kg' && K.toBase(2, 'l')[0] === 2000, 'units convert both ways');
-check(K.normName('Tomatoes') === K.normName('tomato') && K.normName('dates') === 'date', 'plurals compare');
-const thighs = S0.recipes.r0;
-check(K.usable(thighs, OWN)[0][0] === 'airfryer' && K.quickest(thighs, OWN) === 25, 'the air fryer is the quickest machine for thighs');
-check(!K.cookable(S0.recipes.r5, ['airfryer']) && K.cookable(S0.recipes.r5, ['stove']), 'lentil soup needs the hob (or reheats in the microwave)');
-check(K.STARTERS.every(r => Object.keys(r.machines).length === 0 || Object.values(r.machines).every(m => m.mins)), 'every starter machine has a time');
-check(K.STARTERS.every(r => Object.entries(r.machines).every(([m, x]) => m === 'microwave' || m === 'stove' || (x.temp >= 150 && x.temp <= 230))), 'oven and air-fryer temperatures are sane (150–230 °C)');
-check(Object.keys(K.validateRecipe({ title: '', machines: { oven: { temp: 900 } } })).length === 2, 'the editor refuses a nameless recipe and a 900 °C oven');
-const clean = K.cleanRecipe({ title: 'X', ingredients: ['2 x eggs', null, 7], machines: { oven: { temp: '200', mins: '15' }, toaster: { mins: 3 } } });
-check(clean.ingredients.length === 1 && clean.machines.oven.temp === 200 && !clean.machines.toaster, 'recipes are cleaned (bad lines and unknown machines dropped)');
-
-console.log('cooking tools');
-check(K.STARTERS.length >= 45 && new Set(K.STARTERS.map(r => r.starter)).size === K.STARTERS.length && new Set(K.STARTERS.map(r => r.title)).size === K.STARTERS.length, `${K.STARTERS.length} starter recipes, no duplicates`);
-check(K.STARTERS.every(r => r.steps.length && r.ingredients.length && r.mins > 0 && r.serves > 0), 'every starter has ingredients, steps, time and portions');
-check(K.STARTERS.every(r => Object.entries(r.machines).every(([m, x]) => m === 'microwave' || m === 'stove' || (x.temp >= 130 && x.temp <= 240))), 'every oven / air-fryer temperature is between 130 and 240 °C');
-check(JSON.stringify(K.scaleIng({ item: 'eggs', qty: 4, unit: 'pcs' }, .75)) === JSON.stringify({ item: 'eggs', qty: 3, unit: 'pcs' }) && K.scaleIng({ item: 'rice', qty: 300, unit: 'g' }, 1.5).qty === 450 && K.scaleIng({ item: 'salt', qty: 1, unit: 'tsp' }, .3).qty === .25, 'portions scale to sensible amounts');
-check(JSON.stringify(K.convert('oven', 'airfryer', 200, 30)) === JSON.stringify({ temp: 180, mins: 24 }) && K.convert('airfryer', 'oven', 180, 20).temp === 200, 'oven ↔ air fryer: −20 °C and −20 %');
-check(JSON.stringify(K.stepTimes('Cook 8–10 minutes, rest 30 seconds; marinate 1 hour')) === JSON.stringify([60, 10, 0.5]), 'times in a step become timers');
-const pasted = K.parseRecipeText('Garlic chicken\nServes 3\nIngredients\n500 g chicken\n2 tbsp oil\nMethod\n1. Air fryer at 200°C for 15 min\n2. Rest 5 minutes');
-check(pasted.title === 'Garlic chicken' && pasted.ingredients.length === 2 && pasted.steps.length === 2 && pasted.machines.airfryer.temp === 200 && pasted.serves === 3, 'a pasted recipe becomes a draft (ingredients, steps, air fryer 200 °C, serves 3)');
-const cn = K.cookNow(S0, OWN);
-check(cn.length && cn[0].share >= cn[cn.length - 1].share && cn.some(x => /thighs/i.test(x.r.title)), `cook now ranks by what is in the fridge (top: ${cn[0]?.r.title})`);
-check(K.cookedStats(S0, 'r0').count === 1 && K.cookedStats(S0, 'r0').last === k(15), 'cooked counts come from cooked meals');
-
-console.log('the planner');
-const plan = K.planWeek(S0, { from: NOW, days: 7, owned: OWN, now: NOW });
-const d16 = plan.days[0], d19 = plan.days.find(d => d.key === k(19)), d20 = plan.days.find(d => d.key === k(20));
-check(d16.slots.map(x => x.slot).join() === 'breakfast,lunch,dinner' && d16.slots[1].need === 'pack', 'a day shift: breakfast, a packed lunch, dinner');
-check(d16.slots[0].past, 'breakfast at 07:00 is already past at 09:30');
-check(d16.slots[2].meal?.id === 'm1', 'your own planned dinner is kept');
-const quick = d16.slots.concat(plan.days[1].slots).filter(x => x.need === 'quick' && x.pick).map(x => K.quickest(S0.recipes[x.pick.recipeId], OWN));
-check(quick.length && quick.every(m => m <= 25), `quick slots after a 12-hour day get quick recipes (${quick} min)`);
-check(d19.slots.map(x => x.slot).join() === 'lunch,dinner,night', 'a first night: lunch, dinner before the shift, a packed night meal');
-check(d20.slots[0].slot === 'sleep' && d20.slots[0].pick && S0.recipes[d20.slots[0].pick.recipeId].light, 'after a night: something light before sleep');
-const b = plan.batches.find(x => x.forKeys.includes(k(19)));
-check(b && b.portions === 3 && b.forKeys.join() === [k(19), k(20), k(21)].join(), `one batch cook for the three nights (${b?.key})`);
-check(b && S0.recipes[b.recipeId].batch, 'the batch is a batch recipe');
-check([19, 20, 21].every(n => plan.days.find(d => d.key === k(n)).slots.find(x => x.slot === 'night').pick?.fromBatch), 'each night meal comes from the batch');
-check(plan.days.flatMap(d => d.slots).filter(x => x.pick).every(x => !/greek yogurt/.test((x.pick.why || []).join())), 'yogurt past its date is never “used up” in a plan');
-check(!plan.days.find(d => d.key === k(21)).slots.some(x => x.pick && /thighs before/.test((x.pick.why || []).join())), 'food is only planned around before its date');
-const ap = K.applyPlan(S0, plan);
-const bm = Object.values(ap.state.meals).find(m => m.batch);
-check(ap.ids.length > 10 && bm && bm.servings === 4, `the plan is saved (${ap.ids.length} meals; the batch cooks 4 portions)`);
-check(Object.values(ap.state.meals).filter(m => m.fromBatch === bm.id).length === 3, 'the three night meals point at the batch');
-check(ap.state.meals.m1.recipeId === 'r1' && Object.values(ap.state.meals).filter(m => m.date === k(16) && m.slot === 'dinner').length === 1, 'your own dinner is not replaced or doubled');
-const ap2 = K.applyPlan(ap.state, K.planWeek(ap.state, { from: NOW, days: 7, owned: OWN, now: NOW }));
-check(ap2.ids.length === 0, 'planning again adds nothing to a full week');
-
-console.log('shopping and the fridge');
-const need = K.neededFor(ap.state, k(16), k(22));
-check(need.length > 3 && need.every(n => !K.STAPLE.test(n.name)), `the week needs ${need.length} things, no salt or oil`);
-check(!need.some(n => /basmati/i.test(n.name)), 'rice is in the cupboard: not on the list');
-const s1 = K.addMeal(K.addMeal(S0, { id: 'x1', date: k(23), slot: 'dinner', recipeId: 'r1', servings: 4 }), { id: 'x2', date: k(24), slot: 'dinner', recipeId: 'r1', servings: 2 });
-const salmon = K.neededFor(s1, k(23), k(24)).find(n => /salmon/.test(n.name));
-check(salmon && salmon.qty === 6, `servings scale the amounts (salmon ×${salmon?.qty})`);
-const s2 = K.addNeeded(s1, [salmon]), s3 = K.addNeeded(s2, [{ ...salmon, qty: 2 }]);
-check(K.openShop(s3).filter(x => /salmon/.test(x.name)).length === 1 && K.openShop(s3).find(x => /salmon/.test(x.name)).qty === 8, 'the same thing again grows the row instead of adding one');
-check(K.neededFor(s3, k(23), k(24)).every(n => !/salmon/.test(n.name)), 'what is on the list is not needed again');
-let f = K.boughtToPantry(K.updateShop(S0, 's1', { done: true }), 's1', NOW);
-const milk = Object.values(f.pantry).find(x => x.name === 'Milk');
-check(milk && milk.qty === 2 && milk.unit === 'l' && milk.expires === k(23), 'bought milk goes to the fridge with a week’s best-before');
-check(K.boughtToPantry(S0, 's2', NOW) === S0, 'bin bags do not go in the fridge');
-check(K.useFirst(S0, NOW).map(x => x.id).join() === 'p3,p2', 'use first: the yogurt (past) then the chicken (tomorrow); the freezer never');
-const taken = K.takeFrom(S0, 'chicken thighs', 300, 'g');
-check(taken.pantry.p2.qty === 200, 'cooking takes 300 g out of 500 g');
-check(!K.takeFrom(S0, 'basmati rice', 2500, 'g').pantry.p4, 'taking more than there is empties the row');
-let c1 = K.cookMeal(ap.state, bm.id, day(19));
-const left = Object.values(c1.pantry).find(x => x.fromMeal === bm.id);
-check(left && left.qty === 3 && left.unit === 'portions', 'the batch leaves 3 portions in the fridge');
-const nightMeal = Object.values(c1.meals).find(m => m.fromBatch === bm.id);
-c1 = K.cookMeal(c1, nightMeal.id, day(19));
-check(Object.values(c1.pantry).find(x => x.fromMeal === bm.id).qty === 2, 'eating a packed night meal takes one portion out');
-check(K.uncook(c1, nightMeal.id).meals[nightMeal.id].cooked === undefined, 'a meal can be un-cooked');
-
-console.log('bills and the car');
+console.log('bills');
 check(L.addMonths('2026-01-31', 1) === '2026-02-28' && L.addMonths('2026-11-16', 12) === '2027-11-16', 'months add like a calendar');
 check(L.billsDue(S0, NOW).map(b => b.id).join() === 'b2,b1', 'rent (overdue) and electricity (in 2 days) are due; the subscription is not yet');
 const paid = L.payBill(S0, 'b2', NOW);
@@ -132,49 +50,17 @@ check(paid.bills.b2.due === '2026-12-14' && paid.bills.b2.paid.includes(k(16)), 
 const once = L.payBill(L.saveBill(S0, { id: 'o', title: 'Visa fee', every: 0, due: k(20) }), 'o', NOW);
 check(once.bills.o.done && !L.billsDue(once, NOW).some(b => b.id === 'o'), 'a one-off is finished once paid');
 check(L.monthly(S0) === 2850, 'about 2850 SAR a month');
-const old = { name: 'Old car', lastService: '2026-05-20', lastServiceKm: 40000, serviceKm: 10000, serviceMonths: 6, odo: 49200, odoAt: k(10) };
-const sv = L.serviceDue(old, NOW);
-check(sv.kmLeft === 800 && sv.due === k(20), `a car without a care plan keeps the simple service (${sv.due})`);
-const al = L.carAlerts(S0, NOW);
-check(al.some(a => a.kind === 'fahas' && a.days === 14) && !al.some(a => a.kind === 'istimara' || a.kind === 'insurance'), 'fahas warns; insurance (34 days) and the istimara are not yet');
-check(al.some(a => a.kind === 'battery' && a.care) && al.some(a => a.kind === 'oil') && !al.some(a => a.kind === 'wash' || a.kind === 'tyrePressure'), 'the battery test (late) and the oil (soon) warn; washes never reach the hub');
 
-console.log('car care (Camry 2016)');
-const cam = S0.cars.car1;
-check(CC.kmPerDay(cam) === 35, `35 km a day from two readings (${CC.kmPerDay(cam)})`);
-const on = CC.odoNow(cam, NOW); check(on.km === 49410 && on.guessed, `the odometer moves on between readings (≈ ${on.km})`);
-const oil = CC.itemState(cam, 'oil', NOW);
-check(oil.kmLeft === 90 && oil.state === 'soon' && oil.by === 'km' && oil.date === k(19), `oil: 90 km left, about 3 days at 35 km a day (${oil.date})`);
-check(CC.interval(cam, 'oil').km === 8000 && CC.interval({ ...cam, severe: false }, 'oil').km === 16000 && CC.interval({ ...cam, severe: false }, 'oil').months === 12, 'oil every 8,000 km / 6 months in the heat, 16,000 km / 12 months normally');
-check(CC.itemState(cam, 'battery', NOW).state === 'late' && CC.itemState(cam, 'coolant', NOW).state === 'unknown', 'the battery test is late; coolant not set up yet');
-check(CC.plan(cam, NOW)[0].state === 'late' && CC.plan(cam, NOW).slice(-1)[0].state === 'unknown', 'the plan lists late first, never-logged last');
-check(CC.itemState(CC.setInterval(cam, 'oil', { km: 10000 }), 'oil', NOW).nextKm === 51500, 'your own interval wins');
-check(!CC.plan(CC.setInterval(cam, 'atf', { off: true }), NOW).some(x => x.id === 'atf'), 'an item can be switched off');
-const v = CC.logVisit(cam, { date: k(16), km: 49450, items: ['oil', 'rotate'], cost: 280, place: 'Workshop' });
-check(v.care.oil.last === k(16) && v.care.oil.lastKm === 49450 && v.care.oil.count === 4 && v.odo === 49450, 'a service restarts the items and records the reading');
-check(CC.itemState(v, 'oil', NOW).state === 'ok' && CC.itemState(v, 'oil', NOW).kmLeft === 8000, 'oil is good for 8,000 km again');
-check(v.log.length === 2 && v.log[1].cost === 280, 'the visit is in the history');
-check(CC.interval(CC.logVisit(cam, { date: k(16), items: ['coolant'] }), 'coolant').months === 60, 'after the first coolant change: every 5 years');
-check(CC.addReading(cam, 40000, k(16)) === null && CC.addReading(cam, 49600, k(16)).odo === 49600, 'a reading lower than the last is refused');
-const eco = CC.economy(cam); check(eco.length === 1 && eco[0].l100 === 7.5, `full to full: 45 L over 600 km = 7.5 L/100 km (${eco[0]?.l100})`);
-const cs = CC.costs(cam, NOW); check(cs.fuel === 198 && cs.care === 260 && cs.perKm === 0.17, `money this year: fuel ${cs.fuel}, servicing ${cs.care}, ${cs.perKm} SAR/km`);
-const saved = L.saveCar(S0, { ...cam, care: { ...cam.care, junk: { last: 'x' }, oil: { last: 'bad' } }, odoLog: [...cam.odoLog, { date: 'no', km: 5 }] }, NOW).cars.car1;
-check(!saved.care.junk && !saved.care.oil.last && saved.odoLog.length === 2 && saved.model === 'camry-2016', 'care data is cleaned on save');
-const legacy = L.saveCar(S0, { id: 'z', name: 'Legacy', odo: 1000, odoAt: k(1) }, NOW).cars.z;
-check(legacy.odoLog.length === 1 && legacy.odoLog[0].km === 1000, 'a 1.0 car keeps its reading as the first in the log');
-
-console.log('status.json for Citrus');
+console.log('status.json for Citrus (home only since 2.0)')
 const st = HUB.buildStatus(S0, NOW);
 check(st.app === 'calamansi' && st.contract === 2 && st.url.startsWith('https://') && st.color && st.icon, 'contract v2 header');
-check(/chores? due/.test(st.summary) && /dinner: air-fryer salmon/.test(st.summary), `summary: "${st.summary}"`);
+check(/chores? due/.test(st.summary) && /to buy for the flat/.test(st.summary), `summary: "${st.summary}"`);
 check(st.summary.length <= 140 && st.pending.length <= 10 && st.inbox.length <= 25 && st.metrics.length <= 12 && st.actions.length <= 6, 'within the caps');
-check(st.inbox.some(i => i.id === `bill-b2-${k(14)}` && i.date === k(16) && i.type === 'task') && st.inbox.some(i => i.id === `car-car1-fahas-${k(30)}`), 'bills and car papers become dated tasks with stable ids');
-check(st.inbox.some(i => i.id === 'care-car1-battery-2025-11-01') && st.inbox.some(i => i.id === 'care-car1-oil-2026-07-20' && /90 km left/.test(i.title)), 'car care items become tasks pinned to their last-done date');
+check(st.inbox.some(i => i.id === `bill-b2-${k(14)}` && i.date === k(16) && i.type === 'task') && st.inbox.every(i => i.id.startsWith('bill-')), 'bills become dated tasks with stable ids; nothing about the car');
 check(HUB.buildStatus(S0, NOW).inbox.map(i => i.id).join() === st.inbox.map(i => i.id).join(), 'the same day gives the same ids');
-check(st.asks.some(a => a.date === k(19) && /batch-cook/.test(a.title)), 'the batch cook is asked of Citrus');
-check(st.extra.chores.length && st.extra.meals.today.some(m => m.title === 'Air-fryer salmon with lemon') && st.extra.shopping.open === 2, 'extra: chores, meals, shopping for Citrus’s Today');
-check(st.metrics.find(m => m.key === 'meals-cooked-week').value === 1 && st.metrics.find(m => m.key === 'chores-week').value === 1, 'metrics: cooked and chores done this week (since Sunday)');
-check(!JSON.stringify(st).includes('Likes') && st.actions.every(a => a.url.startsWith(HUB.SITE_URL)), 'only its own links; no notes');
+check(!st.asks.length && !st.extra.meals && !st.extra.shopping && !st.extra.car && st.extra.chores.length && st.extra.supplies.need[0].name === 'Dish soap' && st.extra.supplies.need[0].since === k(15), 'extra: chores, supplies, bills only — no meals, list or car (Zest and Autolime own them)');
+check(!st.metrics.some(m => /meal|food|shopping/.test(m.key)) && st.metrics.find(m => m.key === 'chores-week').value === 1, 'metrics: home only');
+const sj = JSON.stringify(st); check(!/Old test|Test Camry|1M8GDM9AXKP042788|Likes/.test(sj) && st.actions.every(a => a.url.startsWith(HUB.SITE_URL)), 'the old kitchen/car copy and notes never reach the hub; only its own links');
 
 console.log('taking over from Citrus');
 const citrus = { updatedAt: 1, rotas: { r: {} }, tasks: { t: { title: 'not home' } }, friends: { f: { name: 'x' } }, chores: { a: { title: 'Laundry', icon: '🧺', every: 4, mins: 120, lastDone: k(12), at: 5 }, b: { title: 'Ironing', every: 7, mins: 40, at: 5 }, bad: 'nope' }, deleted: { 'chore:z': Date.now() - 864e5, 'friend:f': Date.now() - 864e5 }, settings: { alarmPlan: 30 } };
@@ -188,6 +74,7 @@ const mine = C.updateChore(mig.state, 'a', { title: 'Laundry (mine)' });
 check(MIG.applyMigration(mine, citrus).state.chores.a.title === 'Laundry (mine)', 'a newer local edit wins over Citrus');
 check(MIG.looksLikeCitrus(citrus) && !MIG.looksLikeCitrus(state), 'a Citrus backup is told apart from Calamansi’s own');
 
+
 console.log('storage and two devices');
 const dirty = sanitize({ recipes: { a: { title: 'ok', ingredients: 'x', machines: 'no' }, b: 'junk', c: {} }, meals: { m: { date: 'nope' }, n: { date: k(16), slot: 'dinner' } }, chores: { c: { title: 'x', hist: 'no' } } });
 check(dirty.recipes.a && Array.isArray(dirty.recipes.a.ingredients) && !Object.keys(dirty.recipes.a.machines).length && !dirty.recipes.b && !dirty.recipes.c, 'bad recipes are dropped or repaired');
@@ -199,66 +86,13 @@ check(m.recipes.rA && !m.pantry.p1 && m.chores.c1, 'a recipe added on one device
 const C1 = { ...S0, updatedAt: 50, shopping: { ...S0.shopping, s1: { ...S0.shopping.s1, done: true, at: Date.parse('2026-11-16T07:00:00Z') } } };
 check(mergeStates(S0, C1).shopping.s1.done, 'the newer tick wins');
 
+
 console.log('backups and settings');
 check(checkBackup({ app: 'clementine', friends: {} }).ok === false, 'another app’s backup is refused');
 const cb = checkBackup({ ...S0, friends: { x: {} }, recipes: { ...S0.recipes, bad: 7 } });
-check(cb.ok && !cb.state.friends && !cb.state.recipes.bad && cb.dropped.length === 2 && cb.summary.counts.recipes === K.STARTERS.length, 'a backup is cleaned before it is restored');
-const cz = CZ.custom({ settings: { custom: { kitchen: { machines: ['airfryer', 'laser'], days: 99 }, diet: { kcal: -5 }, tabs: { hidden: ['today', 'shop'] } } } });
-check(cz.kitchen.machines.join() === 'airfryer' && cz.kitchen.days === 7 && cz.diet.kcal === 0 && cz.tabs.hidden.join() === 'shop', 'settings are cleaned (unknown machines, odd numbers, Today always shown)');
-
-// ── insurance policy, VIN, identity, driver (made-up policy in test/policy-sample.mjs)
-console.log('\ninsurance, VIN, driver');
-const pp = PO.parsePolicy(POLICY_TEXT);
-check(pp.company === 'Al Rajhi Takaful' && pp.policy === 'P0999-MTI-TEST-00000001/R1' && pp.kind === 'third', `policy: insurer, number, third party (${pp.company} / ${pp.kind})`);
-check(pp.start === '2026-03-01' && pp.end === '2027-02-28', `policy period from US-style dates, issue date ignored (${pp.start} → ${pp.end})`);
-check(pp.premium === 1234.5 && pp.deductible === 0 && pp.phone === '800 000 0000' && /10 million/.test(pp.limit) && pp.repair === 'Outside Agency - Tier 1', 'premium, deductible, helpline, limit, repairs');
-check(pp.perks.some(p => /150 km/.test(p)) && pp.perks.some(p => /Battery/.test(p)) && pp.perks.some(p => /Loyalty/.test(p)) && pp.perks.some(p => /Taxi/.test(p)), `roadside extras (${pp.perks.length})`);
-check(pp.vin === '1M8GDM9AXKP042788' && pp.plate === 'د ح ب 1234' && pp.make === 'Toyota' && pp.modelName === 'Camry' && pp.year === 2016, `the car on it (${pp.plate}, ${pp.year})`);
-check(!JSON.stringify(pp).includes('TEST PERSON') && !JSON.stringify(pp).includes('1000000001') && !JSON.stringify(pp).includes('1990'), 'nothing about the person is kept');
-check(!PO.parsePolicy('غير شامل ضريبة القيمة المضافة').kind && PO.parsePolicy('Comprehensive motor policy').kind === 'comp', '"VAT not included" is not "comprehensive"');
-check(PO.periodIn('from 17/04/2026 to 16/04/2027').end === '2027-04-16' && PO.periodIn('nothing here') === null, 'periods in dd/mm too');
-const vi = PO.vinInfo('1M8GDM9AXKP042788', 2026);
-check(vi.ok && vi.check && vi.year === 2019 && !PO.vinInfo('1M8GDM9AXKP04278').ok && !PO.vinInfo('IM8GDM9AXKP042788').ok && PO.vinInfo('1M8GDM9A1KP042788').check === false, 'VIN: check digit, model year, bad ones refused');
-let sp = { cars: {} };
-sp = L.saveCar(sp, L.fromPolicy({ ...CC.fromModel('camry-2016'), name: 'Camry' }, pp));
-const pc = Object.values(sp.cars)[0];
-check(pc.insurance === '2027-02-28' && pc.ins.company === 'Al Rajhi Takaful' && pc.ins.kind === 'third' && pc.vin === '1M8GDM9AXKP042788' && pc.year === 2016 && pc.ins.perks.length >= 4, 'a car made from the policy keeps the cover, dates, VIN and year');
-sp = L.saveCar(sp, { ...pc, vin: 'not a vin', seats: 500, ins: { kind: 'magic', premium: -4 } });
-const pc2 = Object.values(sp.cars)[0];
-check(pc2.vin === '' && pc2.seats === 60 && pc2.ins.kind === '' && pc2.ins.premium === 0, 'odd identity and policy values are cleaned');
-check(L.cleanIns({}) === null && L.cleanIns(null) === null, 'an empty policy is no policy');
-let sd = L.setDriver({ settings: {} }, { licence: '2026-12-20', issued: '2016-09-04', blood: 'Z+', type: 'Private' });
-check(L.driverOf(sd).licence === '2026-12-20' && L.driverOf(sd).blood === '' && L.heldFor('2016-09-04', NOW).years === 10, 'driver: licence kept, odd blood type refused, years driving');
-const da = L.carAlerts(sd, NOW).find(a => a.driver);
-check(da && da.days === 34 && /Driving licence expires in 34 days/.test(L.alertText(da)), `a licence two months from expiry warns (${da && L.alertText(da)})`);
-const dst = HUB.buildStatus({ ...state, settings: { ...state.settings, driver: { licence: '2026-12-20' } } }, NOW);
-check(dst.inbox.some(x => /driving licence/i.test(x.title)), 'and reaches the Citrus inbox');
-const sm = mergeStates(L.setDriver({ settings: {}, stamps: {} }, { licence: '2030-01-01' }), { settings: { driver: { licence: '2029-01-01' } }, stamps: { 'set:driver': 1 }, updatedAt: 1 });
-check(sm.settings.driver?.licence, 'the driver merges as a setting');
-
-console.log('\negg batch, cost and fibre');
-const eggR = K.STARTERS.filter(r => r.collection === 'eggs').map(r => K.cleanRecipe(r));
-check(eggR.length === 8 && eggR.every(r => r.cost > 0 && r.active > 0 && r.keeps >= 3 && r.collection === 'eggs'), `8 egg-batch recipes with cost, hands-on time and keeping time (${eggR.length})`);
-check(eggR.filter(r => /no bread|no tortilla/.test(r.title)).length === 2 && eggR.every(r => !r.variantOf || true), 'two no-bread versions');
-const boil = eggR.find(r => r.starter === 'eggs-boil12'), wrap = eggR.find(r => r.starter === 'egg-chicken-chickpea');
-check(K.recipeCost({}, boil).perPortion === 1.2 && K.eggsIn(boil) === 12 && K.valueOf({}, boil).perSar === 10, 'boiled eggs: 1.2 SAR a portion, 12 eggs, 10 g protein per riyal (typical prices)');
-const myP = K.setPrice({ settings: {} }, 'eggs', 0.5, 'pcs');
-check(K.recipeCost(myP, boil).perPortion === 1 && K.recipeCost(myP, boil).estimate === false && K.priceFor(myP, 'Eggs').own, 'your own egg price wins over the typical one');
-check(K.recipeCost({}, K.cleanRecipe({ title: 'x', serves: 2, ingredients: [{ item: 'unobtainium', qty: 1, unit: 'pcs' }] })) === null, 'no prices and no estimate → no cost shown');
-check(wrap.fibre === 10 && wrap.protein >= 34 && K.recipeCost({}, wrap).perPortion > 7, `the chicken, egg & chickpea wraps: ${wrap.fibre} g fibre, ${wrap.protein} g protein, ≈ ${K.recipeCost({}, wrap).perPortion} SAR`);
-const m2 = mergeStates({ settings: {}, stamps: {} }, K.setPrice({ settings: {}, stamps: { 'set:prices': 5 }, updatedAt: 5 }, 'eggs', 0.55, 'pcs'));
-check(m2.settings.prices && Object.keys(m2.settings.prices).length === 1, 'prices merge as a setting');
-
-console.log('\nnutrition from the ingredients');
-check(N.match('boneless chicken thighs')?.[0] === 'chicken thigh' && N.match('Greek yogurt 0%')?.[0] === 'greek yogurt 0' && N.match('light mayo')?.[0] === 'light mayo' && N.match('wholemeal saj or tortillas')?.[0] === 'wholemeal saj' && !N.match('unobtainium'), 'ingredient names find their food');
-check(N.gramsOf({ qty: 2, unit: 'pcs' }, N.match('eggs')) === 100 && N.gramsOf({ qty: 1, unit: 'tsp' }, N.match('cumin')) === 2 && N.gramsOf({ qty: 1, unit: 'kg' }, N.match('rice')) === 1000, 'pieces, spoons and kg become grams');
-const nb = N.ofRecipe(K.cleanRecipe(K.STARTERS.find(r => r.starter === 'eggs-boil12')));
-check(Math.round(nb.per.kcal) === 143 && Math.round(nb.per.protein * 10) === 126 && nb.share === 1, 'two boiled eggs: 143 kcal, 12.6 g protein');
-const nw = N.ofRecipe(K.cleanRecipe(K.STARTERS.find(r => r.starter === 'egg-chicken-chickpea')));
-check(nw.share === 1 && nw.per.protein > 34 && nw.per.fibre > 8 && nw.per.sodium > 0 && Math.abs(nw.split.protein + nw.split.carbs + nw.split.fat - 1) < 0.01, `the salad wraps from the ingredients: ${Math.round(nw.per.kcal)} kcal, ${Math.round(nw.per.protein)} g P, ${Math.round(nw.per.fibre)} g fibre`);
-const nf = N.ofRecipe(K.cleanRecipe({ title: 'x', serves: 1, ingredients: [{ item: 'mystery paste', qty: 100, unit: 'g', food: 'hummus' }] }));
-check(Math.round(nf.per.kcal) === 166, 'a chosen match counts an unknown ingredient');
-check(N.best(K.cleanRecipe({ title: 'y', serves: 2, kcal: 400, protein: 30, ingredients: [{ item: 'secret', qty: 1, unit: 'pcs' }] })).source === 'recipe', 'too little counted → the recipe’s own figures');
+check(cb.ok && !cb.state.friends && !cb.state.recipes.bad && cb.dropped.length === 2, 'a backup is cleaned before it is restored');
+const cz = CZ.custom({ settings: { custom: { kitchen: { machines: ['airfryer'] }, tabs: { hidden: ['today', 'life'], order: ['kitchen', 'life', 'home'] } } } });
+check(!cz.kitchen && cz.tabs.hidden.join() === 'life' && cz.tabs.order.join() === 'life,home,today' && cz.today.sections.order.includes('food') && cz.today.sections.order.includes('car'), 'settings are cleaned: old kitchen settings and tabs drop out, Today always shown');
 
 {
 console.log('\nthe flat: turns and supplies (made-up flatmates)');
@@ -285,18 +119,31 @@ check(mf.chores.bins.turns.length === 3 && mf.chores.bins.doneBy.length === 3 &&
 
 let hs = HO.addSupply(fl, { name: 'Bin bags', icon: '🗑️' }); const bid = Object.keys(hs.supplies)[0];
 hs = HO.addSupply(hs, { name: 'bin bags' }); check(Object.keys(hs.supplies).length === 1, 'a supply is added once');
-hs = HO.setLevel(hs, bid, 'low', NOW); const row = hs.supplies[bid].shop;
-check(hs.shopping[row]?.cat === 'home' && hs.shopping[row].from === 'supplies' && hs.shopping[row].supply === bid, 'running low → on the shopping list as Household');
-hs = HO.setLevel(hs, bid, 'out', NOW); check(Object.values(hs.shopping).filter(x => x.supply === bid).length === 1, 'out after low: still one row');
-let h2 = HO.setLevel(hs, bid, 'ok', NOW); check(!h2.shopping[row] && h2.supplies[bid].level === 'ok', 'back to “got it” before buying: the row goes');
-hs = K.updateShop(hs, row, { done: true }); hs = HO.shopTicked(hs, row, NOW);
-check(hs.supplies[bid].level === 'ok' && hs.supplies[bid].bought.at(-1) === k(16) && !K.boughtToPantry(hs, row, NOW).pantry?.[row], 'ticked off on the list → stocked again (and never put in the fridge)');
-let h3 = HO.markBought(HO.setLevel(hs, bid, 'low', NOW), bid, k(16), { dropRow: true }); check(!K.openShop(h3).some(x => x.supply === bid), 'bought from Supplies → its open row goes');
+hs = HO.setLevel(hs, bid, 'low', NOW); check(hs.supplies[bid].lowAt === k(16) && HO.needed(hs).length === 1 && !Object.keys(hs.shopping || {}).length, 'running low: to buy from today, and nothing is written to a shopping list (Zest owns it)');
+hs = HO.setLevel(hs, bid, 'out', day(17)); check(hs.supplies[bid].lowAt === k(16), 'out after low keeps the day it was first marked');
+check(HO.setLevel(hs, bid, 'ok', NOW).supplies[bid].lowAt === '', 'back to “got it” clears it');
+const zb = HO.boughtFrom(hs, [{ name: 'Bin Bags', date: k(15) }]); check(!zb.stocked.length, 'a buy from before it ran low does not count');
+const zb2 = HO.boughtFrom(hs, [{ name: 'bin bags', date: k(18) }, { name: 'Milk', date: k(18) }]);
+check(zb2.stocked.join() === 'Bin bags' && zb2.state.supplies[bid].level === 'ok' && zb2.state.supplies[bid].bought.at(-1) === k(18), 'bought in Zest after it ran low → stocked here, on that day');
+check(HO.markBought(hs, bid, k(16)).supplies[bid].level === 'ok', 'bought from Supplies → stocked');
 let us = HO.addSupply(sanitize({ supplies: {} }), { name: 'Dish soap', bought: [k(1), k(11), k(21)] }); const uid0 = Object.keys(us.supplies)[0];
 check(HO.usualDays(us.supplies[uid0]) === 10 && HO.probablyLow(us.supplies[uid0], new Date(2026, 11, 1)) && !HO.probablyLow(us.supplies[uid0], day(22)), 'it learns how long it lasts and says when it is probably low');
-const st5 = HUB.buildStatus(HO.setLevel(hs, bid, 'out', NOW), NOW);
+const st5 = HUB.buildStatus(HO.setLevel(zb2.state, bid, 'out', NOW), NOW);
 check(st5.extra.supplies.need[0]?.name === 'Bin bags' && st5.metrics.some(m => m.key === 'supplies-low') && !JSON.stringify(st5).includes('Flatmate'), 'Citrus sees supplies to buy, never flatmates’ names');
 check(sanitize({ supplies: { a: { name: 'x', bought: 'no' }, b: 'junk', c: {} } }).supplies.a.bought.length === 0 && !sanitize({ supplies: { b: 'junk' } }).supplies.b, 'broken supplies are repaired or dropped');
 }
+
+if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }
+
+
+console.log('\nZest and Autolime');
+check(OT.movedTo('recipes') === `${OT.ZEST_URL}?from=calamansi&do=recipes` && OT.movedTo('add').endsWith('do=shop') && OT.movedTo('fridge').endsWith('do=fridge') && OT.movedTo('PLAN').endsWith('do=plan'), 'old kitchen links go on to Zest');
+check(OT.movedTo('car') === `${OT.AUTOLIME_URL}?from=calamansi&do=dash` && OT.movedTo('insurance').endsWith('do=papers') && OT.movedTo('trip').endsWith('do=trip'), 'old car links go on to Autolime');
+check(OT.movedTo('chores') === null && OT.movedTo('bills') === null && OT.movedTo('') === null, 'home links stay here');
+const zs = OT.cleanStatus({ app: 'zest', summary: 'dinner: salmon', extra: { meals: { today: [{ label: 'Dinner', title: 'Salmon', icon: '🐟', done: false }, 'junk'] }, shopping: { open: '3', items: ['Milk', 5, 'Eggs'], bought: [{ name: 'Bin bags', date: k(18) }, { name: 'x', date: 'nope' }] }, nutrition: { today: { protein: 40.4, goal: { protein: 140 } } }, fridge: [{ name: 'Yogurt', days: 1 }] } }, 'zest');
+check(zs.meals.length === 1 && zs.shopping.open === 3 && zs.shopping.items.join() === 'Milk,Eggs' && zs.shopping.bought.length === 1 && zs.protein.today === 40 && zs.protein.goal === 140 && zs.fridge[0].name === 'Yogurt', 'Zest’s status is read field by field');
+check(OT.cleanStatus({ app: 'autolime' }, 'zest') === null && OT.cleanStatus('x', 'zest') === null && OT.cleanStatus(null, 'autolime') === null, 'another app’s file or junk is ignored');
+const as = OT.cleanStatus({ app: 'autolime', summary: 'oil in 900 km', extra: { car: { name: 'Camry' }, plan: { date: '2026-12-05', items: ['a', 'b'] }, trip: { name: 'Loop', date: '2026-12-15' }, papers: [{ kind: 'fahas', days: 141 }, { kind: 'x' }] } }, 'autolime');
+check(as.car.name === 'Camry' && as.plan.items === 2 && as.trip.name === 'Loop' && as.papers.length === 1, 'Autolime’s status is read field by field');
 
 if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }

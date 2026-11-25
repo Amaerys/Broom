@@ -1,6 +1,6 @@
-// Calamansi — Home, Kitchen & daily life. Chores fitted around your shifts, recipes with per-machine times (air fryer, oven,
-// microwave), a meal planner that works around 12-hour days and night stretches, the fridge, the shopping list, bills and the
-// car. Split out of Citrus Maxima (16/11/2026): Calamansi owns home; your shifts are read from Mandarin (hub/mandarin/shifts.json).
+// Calamansi — Home & daily life. Chores fitted around your shifts and shared with flatmates, household supplies, the flat and bills.
+// Split out of Citrus Maxima (16/11/2026); since 2.0 (25/11/2026) food is Zest's and the car Autolime's (others.js links and reads
+// them). Your shifts are read from Mandarin (shifts.json).
 // Vanilla ES modules, no build step.
 import * as store from './store.js';
 import { mergeStates } from './store.js';
@@ -8,22 +8,19 @@ import * as G from './google.js';
 import * as R from './roster.js';
 import * as D from './day.js';
 import * as C from './chores.js';
-import * as K from './kitchen.js';
 import * as L from './life.js';
 import * as CZ from './custom.js';
 import * as HUB from './hub.js';
 import * as MIG from './migrate.js';
 import * as HU from './home-ui.js';
 import * as HO from './house.js';
-import * as KU from './kitchen-ui.js';
-import * as SH from './shop-ui.js';
 import * as LU from './life-ui.js';
-import * as CU from './car-ui.js';
+import * as OT from './others.js';
 import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '2.0.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -34,7 +31,7 @@ const rt = {
   calendars: [],
   syncing: false,
   online: navigator.onLine,
-  hub: { at: 0, shiftsAt: '', plan: null },
+  hub: { at: 0, shiftsAt: '', plan: null, zest: null, autolime: null },
   fromCitrus: false,
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -58,18 +55,15 @@ async function boot() {
     if (/^[1-5]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
     else if (e.key === 'r') { if (!rt.online) toast('Offline — Calamansi syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
-    else if (e.key === 'a') { quickAdd(); e.preventDefault(); }
-    else if (e.key === 'p') { go('kitchen', 'week'); e.preventDefault(); }
-    else if (e.key === 'n') { KU.recipeEditor(null); e.preventDefault(); }
-    else if (e.key === 'f') { go('shop', 'fridge'); e.preventDefault(); }
+    else if (e.key === 's') { go('home', 'supplies'); e.preventDefault(); }
     else if (e.key === 'c') { HU.editSheet(null); e.preventDefault(); }
     else if (e.key === '?') { shortcutsSheet(); e.preventDefault(); }
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
-  const sub = { S, checkSetup: () => checkSetup(true), recipesToAdd: (ids) => K.STARTERS.filter(r => ids.includes(r.starter) && !K.recipeList(S()).some(x => x.starter === r.starter)), addRecipes: (st, list) => K.addStarters(st, list), update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
-    planBlocks, summary: () => HUB.buildStatus(S(), new Date(), { plan: KU.currentPlan() }).summary, quickAdd, hasShifts: () => R.has(), recipeSheet: (r) => KU.recipeSheet(r) };
-  HU.initHome(sub); KU.initKitchen(sub); SH.initShop(sub); LU.initLife(sub); CU.initCar(sub); TU.initToday(sub);
+  const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
+    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null };
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
@@ -117,35 +111,23 @@ function cheer(from) {
 function undoTo(before) { store.replaceState(before, { bump: true, exact: S() }); render(); toast('Undone'); }
 /** Citrus's planned blocks for Calamansi on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
-/** Add to the shopping list from anywhere: one line, "2 kg rice" works. */
-function quickAdd() {
-  const inp = h('input', { placeholder: '“2 kg rice”, “milk”, “bin bags”', maxlength: 70, enterkeyhint: 'done' });
-  const add = () => { const v = inp.value.trim(); if (!v) return; const p = K.parseIngredient(v) || { item: v }; store.update(s => K.addShop(s, { name: p.item, qty: p.qty, unit: p.unit })); toast(`${p.item} on the list`, 'ok'); inp.value = ''; inp.focus(); render(); };
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
-  const { close } = sheet([h('h2', {}, 'Add to the shopping list'), h('div', { class: 'row' }, inp, h('button', { class: 'btn primary', onClick: add }, 'Add')), h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => close() }, 'Done'), h('button', { class: 'btn', onClick: () => { close(); go('shop', 'list'); } }, 'Open the list'))]);
-}
-
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], plan: ['kitchen', 'week'], kitchen: ['kitchen', 'week'], recipes: ['kitchen', 'recipes'], recipe: ['kitchen', 'new'], shop: ['shop', 'list'], list: ['shop', 'list'], add: ['shop', 'add'], fridge: ['shop', 'fridge'], bills: ['life', 'bills'], life: ['life', 'bills'], car: ['car', 'overview'], service: ['car', 'service'], papers: ['car', 'papers'], insurance: ['car', 'papers'], trip: ['car', 'trip'], anatomy: ['car', 'anatomy'] };
+const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
     const from = String(q.get('from') || '').toLowerCase(), action = String(q.get('do') || '').toLowerCase();
+    // food and the car moved to Zest and Autolime (2.0): an old link or bookmark goes straight on to them
+    const moved = OT.movedTo(action) || OT.movedTo(location.hash.replace('#', '').split('&')[0]);
+    if (moved) { rt.handled = true; location.replace(moved); return; }
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('calamansi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('calamansi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin') rt.fromMandarin = true;
-    // a setup link: …#setup=<base64url JSON> (the part after # never reaches a server). Read it, then wipe it from the address bar.
-    const sm = /(?:^#|&)setup=([A-Za-z0-9_\-]+)/.exec(location.hash); let setup = null;
-    if (sm) { try { setup = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(sm[1].replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0)))); } catch { toast('That setup link is damaged', 'err'); } history.replaceState(null, '', location.pathname + (location.search || '') + '#car'); }
-    const target = setup ? DO.car : DO[action] || DO[location.hash.replace('#', '')] || null;
-    if (setup) { rt.handled = true; go('car', 'overview'); setTimeout(() => CU.setupSheet(setup), 400); }
+    const target = DO[action] || DO[location.hash.replace('#', '')] || null;
     if (q.toString()) history.replaceState(null, '', location.pathname + (target ? `#${target[0]}` : location.hash || '#today'));
-    if (!target || setup) return;
+    if (!target) return;
     rt.handled = true; go(target[0], target[1]);
-    const later = (fn) => setTimeout(fn, 300);
-    if (target[0] === 'home' && target[1] === 'new') later(() => HU.editSheet(null));
-    else if (target[0] === 'kitchen' && target[1] === 'new') later(() => KU.recipeEditor(null));
-    else if (target[1] === 'add') later(() => quickAdd());
+    if (target[0] === 'home' && target[1] === 'new') setTimeout(() => HU.editSheet(null), 300);
   } catch (e) { console.warn('incoming', e); }
 }
 
@@ -162,9 +144,9 @@ function backBar() {
   return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromMandarin = false; try { sessionStorage.removeItem('calamansi.fromCitrus'); } catch {} render(); } }, '✕'));
 }
 
-const VIEWS = ['today', 'home', 'kitchen', 'shop', 'car', 'life', 'more'];
-const VIEW_NAMES = { today: 'Today', home: 'Home', kitchen: 'Kitchen', shop: 'Shop', car: 'Car', life: 'Life', more: 'Settings' };
-const OLD = { chores: 'home', meals: 'kitchen', recipes: 'kitchen', list: 'shop', fridge: 'shop', bills: 'life', settings: 'more' };
+const VIEWS = ['today', 'home', 'life', 'more'];
+const VIEW_NAMES = { today: 'Today', home: 'Home', life: 'Bills', more: 'Settings' };
+const OLD = { chores: 'home', supplies: 'home', flat: 'home', bills: 'life', settings: 'more' };
 /** Bottom tabs / rail in your order; hidden ones disappear (Settings › Customise). Today and Settings always stay. */
 function applyTabs(c) {
   const nav = document.querySelector('nav.tabs'); if (!nav) return;
@@ -174,11 +156,7 @@ function applyTabs(c) {
 }
 /** Open a tab, and optionally a part of it: go('people', 'birthdays'), go('free', 'family'). */
 function go(view, part) {
-  if (view === 'kitchen' && part) KU.kitchenPart(part === 'new' ? 'recipes' : part);
-  if (view === 'shop' && part) SH.shopPart(part === 'add' ? 'list' : part);
-  if (view === 'car' && part) CU.carPart(part);
   if (view === 'home' && part) HU.homePart(part === 'new' ? 'chores' : part);
-  if (view === 'life' && ['car', 'anatomy'].includes(part)) { CU.carPart(part); view = 'car'; }
   show(view);
 }
 function show(view) { document.documentElement.dataset.view = OLD[view] || view;
@@ -193,7 +171,7 @@ function show(view) { document.documentElement.dataset.view = OLD[view] || view;
 }
 function render() {
   applyTabs(CZ.custom(S()));
-  const fn = { today: TU.renderToday, home: HU.renderHome, kitchen: KU.renderKitchen, shop: SH.renderShop, life: LU.renderLife, car: CU.renderCar, more: renderMore }[rt.view] || TU.renderToday;
+  const fn = { today: TU.renderToday, home: HU.renderHome, life: LU.renderLife, more: renderMore }[rt.view] || TU.renderToday;
   const el = $(`#view-${rt.view}`); if (!el) return;
   const y = window.scrollY, focus = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('.dir-search') ? { v: true } : null;
   let body;
@@ -278,17 +256,6 @@ async function syncCalendar(force) {
   await loadEvents(startOfDay(now), addDays(startOfDay(now), 43));
   rt.calendarAt = Date.now();
 }
-/** A setup.json in Calamansi's own Drive folder (left there by Claude) → the "Add your car?" sheet. Checked once per app start,
- *  on every full pass, when the changes feed shows it, and from the Car tab's button (manual: says what it found). */
-async function checkSetup(manual) {
-  if (manual && !G.isSignedIn()) { toast('Sign in to Google first (Settings)'); return; }
-  let f = null;
-  try { f = await G.readSetupFile(S().settings.driveFolder); } catch (e) { if (manual) toast(`Couldn’t look on Drive: ${e.message}`, 'err'); else throw e; return; }
-  if (!f) { if (manual) toast('No car setup file on Drive right now'); return; }
-  if (!manual && rt.setupSeen === f.id) return;
-  rt.setupSeen = f.id;
-  setTimeout(() => { if (f.data?.car) go('car', 'overview'); else go('kitchen', 'recipes'); CU.setupSheet(f.data, { onAdded: () => G.binSetupFile(f.id).catch(e => console.warn('setup bin', e.message)) }); }, manual ? 0 : 300);
-}
 async function refreshAll(manual, { full = false } = {}) {
   if (!rt.online && manual) { toast('Offline — Calamansi syncs when you are back online'); return; }
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
@@ -311,7 +278,6 @@ async function refreshAll(manual, { full = false } = {}) {
     rt.syncMode = plan.full ? 'full' : plan.state || plan.hub ? 'changes' : 'nothing new';
     // 2. state first (the merge decides what everything else shows), then the rest in parallel
     if (plan.state) await step('state', async () => { await pullState(); rt.stateLoaded = true; });
-    if (plan.full || plan.setup || !rt.setupChecked) await step('setup', async () => { rt.setupChecked = true; await checkSetup(false); });
     await Promise.all([
       step('account', async () => { if (!S().google.email) { const u = await G.userInfo(); store.update(s => ({ ...s, google: { ...s.google, email: u.email } }), { remote: false, silent: true }); } }),
       plan.hub || !rt.hub.at ? step('hub', () => syncHub({ full: plan.full })) : null,
@@ -338,7 +304,7 @@ async function refreshAll(manual, { full = false } = {}) {
     if (manual) toast(e.message, 'err');
   } finally { rt.syncing = false; renderSync(); render(); }
 }
-const TAG_WATCH = { calamansi: 'me', mandarin: 'mandarin', citrus: 'citrus' };   // drive-layout.md tag → watch key
+const TAG_WATCH = { calamansi: 'me', mandarin: 'mandarin', citrus: 'citrus', zest: 'zest', autolime: 'autolime' };   // drive-layout.md tag → watch key
 /** Turn a page of Drive changes into the smallest sync that covers them. null = can't tell, do a full pass. */
 function classifyChanges(changes, w) {
   const plan = { state: false, hub: false };
@@ -346,10 +312,10 @@ function classifyChanges(changes, w) {
   for (const c of changes) {
     if (roots.has(c.id) && (c.removed || c.trashed || !(c.parents || []).length)) { G.forgetFolders(); return null; }   // one of our folders vanished: rebuild
     const par = c.parents || [];
-    if (par.includes(w.me) && c.name === 'setup.json' && !c.trashed && !c.removed) plan.setup = true;
     if (par.includes(w.me) && c.name === 'state.json' && (c.props?.rev || '') !== G.seenStateRev()) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
     if (w.citrus && par.includes(w.citrus) && c.name === 'plan.json') plan.hub = true;
+    if ((w.zest && par.includes(w.zest)) || (w.autolime && par.includes(w.autolime))) { if (c.name === 'status.json') plan.hub = true; }
     if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Calamansi reads appeared: full pass
     const tag = c.mimeType === 'application/vnd.google-apps.folder' && !c.trashed && !c.removed ? c.props?.citrusApp : '';
     if (tag && TAG_WATCH[tag] && c.id !== w[TAG_WATCH[tag]]) { G.forgetApp(tag); return null; }   // a folder Calamansi uses got (re)tagged elsewhere: look again
@@ -361,11 +327,15 @@ function classifyChanges(changes, w) {
 const HUB_KEY = 'calamansi.hub';
 function loadHubCache() { try { const j = JSON.parse(localStorage.getItem(HUB_KEY) || 'null'); if (j && typeof j === 'object') rt.hub = { ...rt.hub, ...j }; } catch {} }
 function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.hub)); } catch {} }
-/** Read Mandarin's shifts.json (your shifts), Citrus's plan.json (blocks for Calamansi) and, until the chores are taken over,
- *  Citrus's state (once). Read only. */
+/** Read Mandarin's shifts.json (your shifts), Citrus's plan.json (blocks for Calamansi), Zest's and Autolime's status.json (the
+ *  food and car cards on Today; what Zest bought stocks your supplies) and, until the chores are taken over, Citrus's state (once). Read only. */
 async function syncHub({ full = false } = {}) {
   const root = S().settings.driveFolder;
-  const [sh, pl] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null)]);
+  const [sh, pl, zs, al] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null),
+    G.readOtherFile(root, 'zest', 'status.json').catch(() => null), G.readOtherFile(root, 'autolime', 'status.json').catch(() => null)]);
+  rt.hub.zest = OT.cleanStatus(zs?.data, 'zest'); rt.hub.autolime = OT.cleanStatus(al?.data, 'autolime');
+  const got = rt.hub.zest?.shopping?.bought || [];
+  if (got.length && HO.needed(S()).length) { const r = HO.boughtFrom(S(), got); if (r.stocked.length) { const before = S(); store.update(() => r.state); toast(`Bought in Zest, stocked here: ${r.stocked.join(', ')}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } }); } }
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Mandarin’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Mandarin has not published shifts.json yet';
   if (pl?.data && typeof pl.data === 'object' && !Array.isArray(pl.data)) rt.hub.plan = { days: pl.data.days && typeof pl.data.days === 'object' ? Object.fromEntries(Object.entries(pl.data.days).filter(([k]) => k >= keyOf(addDays(new Date(), -1))).slice(0, 21)) : {}, at: pl.modifiedTime || '' };
@@ -408,7 +378,7 @@ function publishSoon() { clearTimeout(pubTimer); if (!G.isSignedIn() || !rt.onli
 async function publish() {
   if (!G.isSignedIn() || !rt.online) return;
   const root = S().settings.driveFolder, now = new Date();
-  await G.writeOwnFile(root, 'status.json', HUB.buildStatus(S(), now, { plan: KU.currentPlan(now) }), { omit: ['updatedAt'] });
+  await G.writeOwnFile(root, 'status.json', HUB.buildStatus(S(), now), { omit: ['updatedAt'] });
   rt.publishedAt = Date.now();
 }
 
@@ -474,7 +444,7 @@ function closeTopSheet() {
   bg.remove(); return true;
 }
 function shortcutsSheet() {
-  const rows = [['1 – 5', 'Today, Home, Kitchen, Shop, Life (in your tab order)'], [',', 'Settings'], ['/', 'Search everything'], ['a', 'Add to the shopping list'], ['p', 'Plan meals'], ['n', 'New recipe'], ['f', 'The fridge'], ['c', 'New chore'], ['r', 'Sync with Google now'], ['Esc', 'close the top sheet or the search'], ['?', 'this list']];
+  const rows = [['1 – 3', 'Today, Home, Bills (in your tab order)'], [',', 'Settings'], ['/', 'Search everything'], ['c', 'New chore'], ['s', 'Household supplies'], ['r', 'Sync with Google now'], ['Esc', 'close the top sheet or the search'], ['?', 'this list']];
   sheet([h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'kv keys' }, rows.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
 }
 // Back button closes the top sheet: one history entry guards all open sheets.
@@ -507,13 +477,11 @@ function watchSheets() {
 function openSearch() {
   if (document.querySelector('.search')) return;
   const s = S(), all = [];
-  for (const r of K.recipeList(s)) all.push({ name: `${r.icon} ${r.title}`, sub: ['recipe', ...r.tags, ...r.ingredients.map(i => i.item)].join(' · '), open: () => KU.recipeSheet(r) });
   for (const c of C.choreList(s)) all.push({ name: `${c.icon} ${c.title}`, sub: `chore · every ${c.every} days`, open: () => { go('home', 'chores'); setTimeout(() => HU.planFor(c.id), 50); } });
   for (const x of HO.supplyList(s)) all.push({ name: `${x.icon} ${x.name}`, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
-  for (const f of K.foodList(s)) all.push({ name: `🧊 ${f.name}`, sub: `in the ${f.where}${f.expires ? ` · best before ${fmtDate(fromKey(f.expires)).slice(0, 5)}` : ''}`, open: () => go('shop', 'fridge') });
-  for (const x of K.openShop(s)) all.push({ name: `🛒 ${x.name}`, sub: 'on the shopping list', open: () => go('shop', 'list') });
   for (const b of L.billList(s)) all.push({ name: `${b.icon} ${b.title}`, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => go('life', 'bills') });
-  for (const c of L.carList(s)) all.push({ name: `${c.icon} ${c.name}`, sub: 'car', open: () => go('car') });
+  for (const p of HO.people(s)) all.push({ name: `🏠 ${p.name}`, sub: 'flatmate', open: () => go('home', 'flat') });
+  all.push({ name: '🍋 Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { name: '🚗 Autolime', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
   let sel = 0, hits = [];
   const list = h('div', { class: 'res' });
   const paint = (q) => {
@@ -521,7 +489,7 @@ function openSearch() {
     hits = qq ? all.filter(x => x.name.toLowerCase().includes(qq) || x.sub.toLowerCase().includes(qq)).slice(0, 30) : all.slice(0, 12); sel = 0;
     list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, x.sub.slice(0, 90))))) : [h('div', { class: 'empty small' }, 'Nothing found')]));
   };
-  const inp = h('input', { type: 'search', placeholder: 'Search recipes, chores, the fridge, bills', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
+  const inp = h('input', { type: 'search', placeholder: 'Search chores, supplies, bills', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); [...list.children].forEach((c, i) => c.classList.toggle('hl', i === sel)); list.children[sel]?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
     else if (e.key === 'Enter' && hits[sel]) { box.remove(); hits[sel].open(); }
   } });
@@ -534,7 +502,7 @@ async function backupsSheet() {
   let list = [];
   try { list = await G.listBackups(S().settings.driveFolder); } catch (e) { return toast(e.message, 'err'); }
   const { close } = sheet([h('h2', {}, 'Restore a daily backup'),
-    h('p', { class: 'small muted' }, 'Calamansi keeps one snapshot of your chores, recipes, meals, fridge, list, bills and car per day on Drive (hub/calamansi/backups, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
+    h('p', { class: 'small muted' }, 'Calamansi keeps one snapshot of your chores, supplies, flat and bills per day on Drive (its backups folder, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
     list.length ? h('div', { class: 'list' }, ...list.map(b => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, b.name.replace(/^state-|\.json$/g, '')), h('div', { class: 'meta' }, `${Math.max(1, Math.round(b.size / 1024))} KB`)),
       h('button', { class: 'btn sm', onClick: async () => { try { const j = await G.readBackup(b.id); close(); restoreSheet(j, { source: `Drive backup ${b.name}` }); } catch (e) { toast(e.message, 'err'); } } }, 'Restore')))) : h('div', { class: 'muted small' }, 'No backups yet — the first is made after today\'s sync.')]);
 }
@@ -543,7 +511,7 @@ function preRestore() { if (rt.preRestore) return rt.preRestore; try { return JS
 function keepPreRestore() { const snap = { at: Date.now(), state: S() }; rt.preRestore = snap; try { localStorage.setItem(PRE_KEY, JSON.stringify(snap)); return true; } catch { return false; } }
 function dropPreRestore() { rt.preRestore = null; try { localStorage.removeItem(PRE_KEY); } catch {} }
 /** Draw every main screen off-page; a state that throws anywhere is rolled back before anyone sees an empty app. */
-function smokeRender() { for (const fn of [TU.renderToday, HU.renderHome, KU.renderKitchen, SH.renderShop, LU.renderLife]) fn(); HUB.buildStatus(S(), new Date()); }
+function smokeRender() { for (const fn of [TU.renderToday, HU.renderHome, LU.renderLife]) fn(); HUB.buildStatus(S(), new Date()); }
 const when = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'unknown date';
 function restoreSheet(json, { source = 'Backup file' } = {}) {
   const chk = checkBackup(json); if (!chk.ok) { toast(`${source}: ${chk.error}`, 'err'); return; }
@@ -582,7 +550,7 @@ async function repairSheet() {
 }
 
 // ---------------- SETTINGS ----------------
-const czOpen = new Set(['Kitchen', 'Look']);
+const czOpen = new Set(['Look']);
 const hhmm = (m) => `${pad2(Math.floor(m / 60) % 24)}:${pad2(m % 60)}`;
 const hmIn = (m, label, onChange) => h('input', { type: 'time', value: hhmm(m % 1440), 'aria-label': label, step: 900, onChange: (e) => { const [a, b] = e.target.value.split(':').map(Number); if (Number.isFinite(a)) onChange(a * 60 + (b || 0)); } });
 function customiseCard() {
@@ -594,17 +562,6 @@ function customiseCard() {
       id === 'today' ? h('span', { class: 'tiny dim cz-fixed' }, 'always') : chip(!hidden, hidden ? 'Hidden' : 'Shown', () => set('tabs', { hidden: CZ.toggleIn(c.tabs.hidden, id) }))); };
   const numIn = (v, label, lo, hi, onChange) => h('input', { type: 'number', min: lo, max: hi, value: v || '', placeholder: 'off', inputmode: 'numeric', 'aria-label': label, style: { maxWidth: '110px' }, onChange: (e) => onChange(e.target.value === '' ? 0 : +e.target.value) });
   return h('div', { class: 'card cz' }, h('div', { class: 'title' }, 'Customise'), h('div', { class: 'tiny dim' }, 'Synced to all your devices.'),
-    sec('Kitchen', 'your machines, how far ahead to plan, the shopping list',
-      h('div', { class: 'tiny dim' }, 'The machines you have. Recipes show every machine’s time and temperature; the planner only suggests what you can cook.'),
-      h('div', { class: 'chips', style: { margin: '6px 0 10px' } }, K.MACHINES.map(([id, l, ic]) => chip(c.kitchen.machines.includes(id), `${ic} ${l}`, () => set('kitchen', { machines: CZ.toggleIn(c.kitchen.machines, id) })))),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Plan meals for'), h('select', { 'aria-label': 'Plan meals for', onChange: (e) => set('kitchen', { days: +e.target.value }) }, [3, 5, 7, 10, 14].map(v => h('option', { value: v, selected: c.kitchen.days === v }, `${v} days`)))),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Put salt, pepper, oil and water on the list too'), chip(c.kitchen.staples, c.kitchen.staples ? 'On' : 'Off', () => set('kitchen', { staples: !c.kitchen.staples }))),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Ticked shopping goes into the fridge list'), chip(c.kitchen.toPantry, c.kitchen.toPantry ? 'On' : 'Off', () => set('kitchen', { toPantry: !c.kitchen.toPantry }))),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Cooking takes the ingredients out of the fridge list'), chip(c.kitchen.take, c.kitchen.take ? 'On' : 'Off', () => set('kitchen', { take: !c.kitchen.take })))),
-    sec('Diet goals', 'simple targets the planner leans towards',
-      h('div', { class: 'tiny dim' }, 'Goals live in Citrus Plan; until it shares them, set simple daily targets here. Empty = no target. Recipes need kcal and protein filled in to count.'),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Calories a day (kcal)'), numIn(c.diet.kcal, 'Calories a day', 0, 6000, (v) => set('diet', { kcal: v }))),
-      h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Protein a day (g)'), numIn(c.diet.protein, 'Protein a day', 0, 400, (v) => set('diet', { protein: v })))),
     sec('Your day', 'when home things can start and end',
       h('div', { class: 'tiny dim' }, 'Chores are fitted between these, around your shifts. After a night Calamansi always leaves about 8 hours for sleep first.'),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Up from'), hmIn(c.day.wake, 'Up from', (m) => set('day', { wake: m }))),
@@ -640,7 +597,8 @@ function diagnosticsCard() {
     ['Shifts from Mandarin', R.has() ? `you: ${R.meName() || 'not picked in Mandarin'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Citrus plan', rt.hub.plan ? `read ${rt.hub.plan.at ? new Date(rt.hub.plan.at).toLocaleString('en-GB') : ''}` : 'not read yet'],
     ['Published to the hub', rt.publishedAt ? `status.json at ${new Date(rt.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'not yet this session'],
-    ['Your data', `${n('chores')} chores · ${n('recipes')} recipes · ${n('meals')} meals · ${n('pantry')} in the fridge · ${n('shopping')} on the list · ${n('bills')} bills · ${n('cars')} cars`],
+    ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills`],
+    ['From Zest / Autolime', `${rt.hub.zest ? 'Zest read' : 'Zest not read yet'} · ${rt.hub.autolime ? 'Autolime read' : 'Autolime not read yet'}`],
     ['Taken over from Citrus', s.migrated ? (s.migrated.from === 'skipped' ? 'skipped' : `${new Date(s.migrated.at).toLocaleDateString('en-GB')} · ${MIG.describe(s.migrated.counts || {})}`) : 'not yet'],
     ['Queued calendar writes', String((s.outbox || []).length)],
     ['Version', VERSION], ['Online', rt.online ? 'yes' : 'no'], ['Installed', window.matchMedia('(display-mode: standalone)').matches ? 'yes (home screen)' : 'browser tab'],
@@ -671,9 +629,9 @@ function renderMore() {
       h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Daily backups'), h('button', { class: 'btn sm', onClick: repairSheet }, '🩺 Check Drive'))));
   }
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'Calamansi owns home: chores, recipes, meals, the fridge, the shopping list, bills and the car. It writes hub/calamansi/status.json (what Citrus shows: chores due, today’s meals, the list, bills as dated tasks, batch cooks as time it asks for). It reads Mandarin’s shifts.json for your shifts and Citrus’s plan.json for the blocks Citrus planned, and never writes into another app’s files.'),
+    h('div', { class: 'small muted' }, 'Calamansi owns home: chores (shared with flatmates), household supplies, the flat and bills. Food is in Zest and the car in Autolime. Calamansi writes its status.json (what Citrus shows: your chores due, supplies to buy, bills as dated tasks) and reads Mandarin’s shifts, Citrus’s plan, and Zest’s and Autolime’s status for the cards on Today. It never writes into another app’s files.'),
     R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}.` : 'Shifts: sign in to read them from Mandarin.'),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), h('a', { class: 'btn sm', href: OT.zestLink('today') }, '🍋 Open Zest'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Open Autolime'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(diagnosticsCard());
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
@@ -681,16 +639,34 @@ function renderMore() {
       (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Calamansi backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring chores over from Citrus') : null,
+      oldCopyButton(),
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
-    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Calamansi ${VERSION} · Home, Kitchen & daily life · your data lives in this browser and your own Google Drive.`)));
+    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Calamansi ${VERSION} · Home & daily life · your data lives in this browser and your own Google Drive.`)));
   return out;
+}
+/** The kitchen and car records from before 2.0 stay in Calamansi's file as a fallback until you clear them (a Drive copy first, Undo). */
+const OLD_PARTS = ['recipes', 'meals', 'pantry', 'shopping', 'cars'];
+function oldCopy(s) { return OLD_PARTS.reduce((n, k) => n + Object.keys(s[k] || {}).length, 0) + (s.settings?.prices && Object.keys(s.settings.prices).length ? 1 : 0) + (s.settings?.driver ? 1 : 0); }
+function oldCopyButton() {
+  const s = S(), n = oldCopy(s); if (!n) return null;
+  return h('button', { class: 'btn', title: 'Recipes, meals, the fridge, the old list and the car now live in Zest and Autolime', onClick: () => {
+    const { close } = sheet([h('h2', {}, 'Clear the old kitchen and car copy?'),
+      h('p', { class: 'small' }, `Calamansi still holds the copy you moved to Zest and Autolime: ${OLD_PARTS.map(k => [k, Object.keys(s[k] || {}).length]).filter(x => x[1]).map(([k, c]) => `${c} ${k === 'pantry' ? 'fridge items' : k === 'shopping' ? 'list items' : k}`).join(', ') || 'settings'}.`),
+      h('p', { class: 'small muted' }, 'Zest and Autolime are not touched. A copy of Calamansi as it is now goes to Drive first, and you can Undo.'),
+      h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn danger grow', onClick: () => { close(); clearOldCopy(); } }, 'Clear it'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep it for now'))]);
+  } }, `🧹 Clear the old kitchen & car copy`);
+}
+function clearOldCopy() {
+  const before = S(); backupBefore('clear-old-kitchen-car');
+  store.update(s => { const { prices, driver, ...settings } = s.settings || {}; return { ...s, ...Object.fromEntries(OLD_PARTS.map(k => [k, {}])), settings }; });
+  render(); toast('Old kitchen and car copy cleared', 'ok', { action: { label: 'Undo', run: () => undoTo(before) } });
 }
 function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `calamansi-backup-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('calamansi.')) out.push(k); } } catch {} return out; };
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();
   const { close } = sheet([h('h2', {}, 'Erase Calamansi on this device?'),
-    h('p', { class: 'small' }, `This removes Calamansi's data from this browser only: chores, recipes, meals, the fridge, the list, bills, the car, settings and the interface choice (${ownKeys().length} saved items).`),
+    h('p', { class: 'small' }, `This removes Calamansi's data from this browser only: chores, supplies, flatmates, bills, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
@@ -699,5 +675,5 @@ function toggleRow(label, on, cb) {
   return h('div', { class: 'switch' }, h('span', { class: 'small' }, label), t);
 }
 
-window.__calamansi = { refreshAll, checkSetup, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB, K };   // for the console and the tests
+window.__calamansi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB };   // for the console and the tests
 boot();
