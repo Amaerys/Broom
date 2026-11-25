@@ -392,7 +392,7 @@ export function dayTotals(s, key) { let kcal = 0, protein = 0, known = 0; for (c
 // ───────────────────────── shopping
 export function addShop(s, it, now = new Date()) {
   const name = txt(it.name, 60); if (!name) return s; const id = it.id || 's' + uid();
-  return { ...s, shopping: { ...(s.shopping || {}), [id]: { id, name, qty: num(it.qty, 0, 1e5, 0), unit: it.qty ? unitOf(it.unit) || 'pcs' : '', cat: CATS.some(c => c[0] === it.cat) ? it.cat : guessCat(name), done: !!it.done, from: it.from === 'meals' ? 'meals' : 'me', ...(Array.isArray(it.for) && it.for.length ? { for: it.for.slice(0, 20) } : {}), added: it.added || keyOf(now), at: Date.now() } } };
+  return { ...s, shopping: { ...(s.shopping || {}), [id]: { id, name, qty: num(it.qty, 0, 1e5, 0), unit: it.qty ? unitOf(it.unit) || 'pcs' : '', cat: CATS.some(c => c[0] === it.cat) ? it.cat : guessCat(name), done: !!it.done, from: it.from === 'meals' || it.from === 'supplies' ? it.from : 'me', ...(it.from === 'supplies' && typeof it.supply === 'string' ? { supply: it.supply.slice(0, 30) } : {}), ...(Array.isArray(it.for) && it.for.length ? { for: it.for.slice(0, 20) } : {}), added: it.added || keyOf(now), at: Date.now() } } };
 }
 export const updateShop = (s, id, patch) => s.shopping?.[id] ? addShop(s, { ...s.shopping[id], ...patch, id }) : s;
 export function removeShop(s, id) { const shopping = { ...(s.shopping || {}) }; delete shopping[id]; return { ...s, shopping, deleted: { ...(s.deleted || {}), [`shop:${id}`]: Date.now() } }; }

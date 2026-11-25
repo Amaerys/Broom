@@ -9,6 +9,7 @@ import * as L from './life.js';
 import * as CZ from './custom.js';
 import * as D from './day.js';
 import * as R from './roster.js';
+import * as HO from './house.js';
 
 export const SITE_URL = 'https://calamansi-food.github.io/Calamansi/';
 export const CONTRACT = 2;
@@ -45,6 +46,7 @@ export function buildStatus(s, now = new Date(), { plan = null } = {}) {
   for (const f of soon.slice(0, 3)) { const d = K.daysLeft(f, now); pending.push(`${f.name} ${d < 0 ? 'is past its date' : d === 0 ? 'goes off today' : `goes off in ${plural(d, 'day')}`}`); }
   for (const b of bills.slice(0, 3)) pending.push(`${b.title}: ${L.billState(b, now).text.toLowerCase()}`);
   for (const a of cars.slice(0, 2)) pending.push(L.alertText(a));
+  const need = HO.needed(s); if (need.length) pending.push(`${plural(need.length, 'household item')} to buy: ${need.slice(0, 3).map(x => x.name.toLowerCase()).join(', ')}`);
 
   const inbox = [];
   for (const b of bills.slice(0, 8)) inbox.push({ id: `bill-${b.id}-${b.due}`.slice(0, 60), type: 'task', title: `${b.kind === 'renewal' ? 'Renew' : 'Pay'} ${b.title}${b.amount ? ` (${b.amount} SAR)` : ''}`, date: b.due < t ? t : b.due, minutes: 5, pri: b.due <= t ? 1 : 2, url: `${SITE_URL}?do=bills`, expires: keyOf(addDays(fromKey(b.due < t ? t : b.due), 7)) });
@@ -60,12 +62,13 @@ export function buildStatus(s, now = new Date(), { plan = null } = {}) {
 
   const ws = weekStart(now), cooked = Object.values(s.meals || {}).filter(m => m.cooked && m.cooked >= ws && !m.fromBatch).length;
   const metrics = [
-    { key: 'chores-week', label: 'Chores done this week', value: C.doneSince(s, ws), unit: 'chores', date: t },
+    { key: 'chores-week', label: 'Chores done this week', value: C.doneSince(s, ws, { mineOnly: true }), unit: 'chores', date: t },
     { key: 'chores-overdue', label: 'Chores overdue', value: late.length, goal: 0, unit: 'chores', date: t },
     { key: 'meals-cooked-week', label: 'Meals cooked this week', value: cooked, unit: 'meals', date: t },
     { key: 'shopping-open', label: 'On the shopping list', value: open.length, unit: 'items', date: t },
     { key: 'food-expiring', label: 'Food to use up', value: soon.length, goal: 0, unit: 'items', date: t },
   ];
+  if (need.length) metrics.push({ key: 'supplies-low', label: 'Household items to buy', value: need.length, goal: 0, unit: 'items', date: t });
   if (bills.length) metrics.push({ key: 'bills-due', label: 'Bills due', value: bills.length, goal: 0, unit: 'bills', date: t });
 
   const nextChore = due[0]?.c || null;
@@ -94,6 +97,8 @@ export function buildStatus(s, now = new Date(), { plan = null } = {}) {
       shopping: { open: open.length, items: open.slice(0, 8).map(x => x.name) },
       fridge: soon.slice(0, 5).map(f => ({ name: f.name, days: K.daysLeft(f, now) })),
       bills: bills.slice(0, 5).map(b => ({ title: b.title, due: b.due, ...(b.amount ? { amount: b.amount } : {}) })),
+      // household supplies to buy (names only; never flatmates' names): Zest can put them on its list once it owns shopping
+      supplies: { need: need.slice(0, 12).map(x => ({ name: x.name, level: x.level })) },
       roster: R.has() ? R.updatedAt() : null,
     },
   };

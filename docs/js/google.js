@@ -521,10 +521,17 @@ export async function readBackup(id) { return readJsonFile({ id }); }
 
 // ════════════════════════════════════════ scan & repair the whole My Apps tree
 /** Walk My Apps and report what's out of place: twin folders, twin files, stray old roots. Read-only. */
+/** Check Calamansi's own Drive folder for duplicates. The folder is found by its tag (wherever Citrus has put it); only when nothing
+ *  is tagged yet is the old `My Apps/hub/calamansi` path looked at. Twin files and twin sub-folders inside it can be fixed; two
+ *  folders carrying the calamansi tag are only reported, because moving or merging app folders is Citrus's job. */
 export async function scanDrive(root) {
-  const report = { folders: 0, files: 0, twinFolders: [], twinFiles: [], strayRoots: [], tree: [] };
-  const rootId = await ensurePath([root], { create: false });
-  if (!rootId) return report;
+  const report = { folders: 0, files: 0, twinFolders: [], twinFiles: [], strayRoots: [], tree: [], where: '' };
+  const tagged = await taggedFolders(APP);
+  let base = tagged[0]?.id || null;
+  if (tagged.length > 1) report.twinFolders.push({ path: 'Calamansi folder (tagged more than once)', fixable: false, tagged: true, items: tagged.map(g => ({ id: g.id, createdTime: g.createdTime })) });
+  report.where = base ? 'Calamansi folder (found by its tag)' : `${root}/hub/${APP}`;
+  if (!base) base = await ensurePath(P(root).other(APP), { create: false });
+  if (!base) return report;
   const walk = async (id, path, depth) => {
     const kids = await list(id, { all: true });
     const byName = new Map();
@@ -532,19 +539,15 @@ export async function scanDrive(root) {
     for (const [key, group] of byName) {
       const isDir = key.startsWith('d:'); const name = key.slice(2);
       if (isDir) report.folders += group.length; else report.files += group.length;
-      // Calamansi fixes what it owns (hub/calamansi/); every other app's folder is shown, never touched
-      const ours = (depth === 1 && path[1] === 'hub' && name === 'calamansi') || (depth > 1 && path[2] === 'calamansi');
-      if (group.length > 1) (isDir ? report.twinFolders : report.twinFiles).push({ path: [...path, name].join('/'), fixable: ours, items: group.map(g => ({ id: g.id, modifiedTime: g.modifiedTime, createdTime: g.createdTime, size: +g.size || 0 })) });
-      if (depth < 3) report.tree.push(`${'  '.repeat(depth)}${isDir ? '▸' : '·'} ${name}${group.length > 1 ? ` ×${group.length}` : ''}${ours || (depth === 0 && name === 'hub') ? '' : isDir ? '  (its app looks after it)' : ''}`);
-      if (isDir && (ours || (depth === 0 && name === 'hub')) && depth < 4) for (const g of group) await walk(g.id, [...path, name], depth + 1);
+      if (group.length > 1) (isDir ? report.twinFolders : report.twinFiles).push({ path: [...path, name].join('/'), fixable: true, items: group.map(g => ({ id: g.id, modifiedTime: g.modifiedTime, createdTime: g.createdTime, size: +g.size || 0 })) });
+      if (depth < 3) report.tree.push(`${'  '.repeat(depth)}${isDir ? '▸' : '·'} ${name}${group.length > 1 ? ` ×${group.length}` : ''}`);
+      if (isDir && depth < 3) for (const g of group) await walk(g.id, [...path, name], depth + 1);
     }
   };
-  await walk(rootId, [root], 0);
-  for (const stray of ['Citrus Maxima']) { const f = await list('root', { name: stray, folders: true }); if (f.length) report.strayRoots.push({ name: stray, items: f.map(x => x.id) }); }
-  const rootTwins = await list('root', { name: root, folders: true }); if (rootTwins.length > 1) report.twinFolders.unshift({ path: root, fixable: true, items: rootTwins.map(g => ({ id: g.id, modifiedTime: g.modifiedTime })) });
+  await walk(base, ['Calamansi'], 0);
   return report;
 }
-/** Fix what scanDrive found: twin files → newest kept, others trashed; twin folders → contents moved into the oldest, empty twins trashed. */
+
 export async function repairDrive(report) {
   let moved = 0, trashed = 0;
   for (const t of report.twinFiles.filter(x => x.fixable)) {

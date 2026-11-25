@@ -41,16 +41,49 @@ export function addChore(s, c, now = new Date()) {
     lastDone: isKey(c.lastDone) ? (c.lastDone > today ? today : c.lastDone) : '',   // a future "last done" would push the due date out of sight
     // next keeps what is needed to move or remove the calendar copy later: the Google event id, or the outbox key it was queued under
     hist: Array.isArray(c.hist) ? [...new Set(c.hist.filter(isKey))].sort().slice(-40) : [],   // the days it was done (newest 40), for "done this week"
+    // flatmates (1.5): who takes turns ('me' = you, others are ids from settings.house.people) and who did each tick
+    turns: Array.isArray(c.turns) ? [...new Set(c.turns.filter(x => typeof x === 'string' && x).map(x => x.slice(0, 20)))].slice(0, 8) : [],
+    doneBy: Array.isArray(c.doneBy) ? c.doneBy.filter(x => Array.isArray(x) && isKey(x[0]) && typeof x[1] === 'string').map(x => [x[0], x[1].slice(0, 20)]).slice(-40) : [],
     next: n && isKey(n.date) ? { date: n.date, start: Math.max(0, Math.min(1439, +n.start || 0)), mins: +n.mins || 0, eventId: String(n.eventId || ''), calendarId: String(n.calendarId || ''), key: String(n.key || '') } : null, at: Date.now() };   // every edit is a new edit time, so a merge keeps it
   return { ...s, chores: { ...(s.chores || {}), [id]: ch } };
 }
 export const updateChore = (s, id, patch) => s.chores?.[id] ? addChore(s, { ...s.chores[id], ...patch, id }) : s;
 export function deleteChore(s, id) { const chores = { ...(s.chores || {}) }; delete chores[id]; return { ...s, chores, deleted: { ...(s.deleted || {}), [`chore:${id}`]: Date.now() } }; }
-export const markDone = (s, id, date = keyOf(new Date())) => { const c = s.chores?.[id]; if (!c) return s; const hist = [...(c.hist || []), date]; return updateChore(s, id, { lastDone: c.lastDone && c.lastDone > date ? c.lastDone : date, hist, next: null }); };
+/** Ticked off by `who` (default: whoever's turn it is). A shared chore remembers who did it, so the turn moves on. */
+export const markDone = (s, id, date = keyOf(new Date()), who = null) => { const c = s.chores?.[id]; if (!c) return s; const by = who || whoseTurn(c); const hist = [...(c.hist || []), date];
+  return updateChore(s, id, { lastDone: c.lastDone && c.lastDone > date ? c.lastDone : date, hist, doneBy: [...(c.doneBy || []), [date, by]], next: null }); };
 /** "It was yesterday": move today's tick to another day (the history follows). */
-export const moveDone = (s, id, from, to) => { const c = s.chores?.[id]; if (!c) return s; const hist = [...(c.hist || []).filter(d => d !== from), to]; const last = hist.filter(isKey).sort().pop() || ''; return updateChore(s, id, { lastDone: last, hist }); };
+export const moveDone = (s, id, from, to) => { const c = s.chores?.[id]; if (!c) return s; const hist = [...(c.hist || []).filter(d => d !== from), to]; const last = hist.filter(isKey).sort().pop() || '';
+  let moved = false; const doneBy = (c.doneBy || []).map(x => !moved && x[0] === from ? (moved = true, [to, x[1]]) : x);
+  return updateChore(s, id, { lastDone: last, hist, doneBy }); };
+
+// ───────────────────────── turns between flatmates (1.5)
+/** Everyone taking turns on it, in order. Empty or just you = yours alone. */
+export const turnsOf = (c) => (c.turns || []).length ? c.turns : ['me'];
+export const shared = (c) => turnsOf(c).some(x => x !== 'me');
+/** Whose turn is next: the one after whoever did it last (among those still in the rota); the first in the rota if nobody has yet. */
+export function whoseTurn(c) {
+  const t = turnsOf(c); if (t.length === 1) return t[0];
+  const last = [...(c.doneBy || [])].reverse().find(x => t.includes(x[1]));
+  return last ? t[(t.indexOf(last[1]) + 1) % t.length] : t[0];
+}
+export const myTurn = (c) => whoseTurn(c) === 'me';
+/** Ticks per person since `since` (date key), for "who did what this month". */
+export function tally(s, since) {
+  const out = {}; for (const c of Object.values(s.chores || {})) for (const [d, p] of c.doneBy || []) if (d >= since) out[p] = (out[p] || 0) + 1;
+  return out;
+}
+/** Take someone out of every rota (they moved out). */
+export function dropPerson(s, pid) {
+  let out = s; for (const c of Object.values(s.chores || {})) if ((c.turns || []).includes(pid)) out = updateChore(out, c.id, { turns: c.turns.filter(x => x !== pid) });
+  return out;
+}
 /** How many chores were ticked off since `since` (a date key). */
-export const doneSince = (s, since) => Object.values(s.chores || {}).reduce((n, c) => n + (c.hist || []).filter(d => d >= since).length, 0);
+/** mineOnly: your own ticks (who-did-it, plus older ticks from before 1.5 that have no name and so were yours). */
+export const doneSince = (s, since, { mineOnly = false } = {}) => Object.values(s.chores || {}).reduce((n, c) => {
+  const hist = (c.hist || []).filter(d => d >= since); if (!mineOnly) return n + hist.length;
+  const by = (c.doneBy || []).filter(x => x[0] >= since), named = new Set(by.map(x => x[0]));
+  return n + by.filter(x => x[1] === 'me').length + hist.filter(d => !named.has(d)).length; }, 0);
 /** Day the chore is due (never done → today). */
 export const dueDate = (c, now = new Date()) => c.lastDone ? addDays(fromKey(c.lastDone), c.every) : startOfDay(now);
 export const daysLate = (c, now = new Date()) => Math.round((startOfDay(now) - dueDate(c, now)) / 864e5);
@@ -99,8 +132,8 @@ export function suggestSlots(s, c, { now = new Date(), busyOf = () => [], count 
 export function rotaGaps(s, { now = new Date(), days = 10 } = {}) {
   const out = []; for (let i = 0; i < days; i++) { const d = addDays(startOfDay(now), i); if (meState(s, d).status === 'unknown') out.push(d); } return out;
 }
-/** What is due soon or overdue, for the Today card. A chore added in the last day with no "last done" yet waits on Home instead of flooding Today. */
-export function dueSoon(s, now = new Date(), within = 1) {
-  return choreList(s, now).filter(c => c.lastDone || c.next || +now - (c.at || 0) > 864e5).map(c => ({ c, late: daysLate(c, now) }))
+/** What is due soon or overdue, for the Today card and Citrus: only your turns (a flatmate's turn is theirs to see). A chore added in the last day with no "last done" yet waits on Home instead of flooding Today. */
+export function dueSoon(s, now = new Date(), within = 1, { all = false } = {}) {
+  return choreList(s, now).filter(c => (all || myTurn(c)) && (c.lastDone || c.next || +now - (c.at || 0) > 864e5)).map(c => ({ c, late: daysLate(c, now) }))
     .filter(x => x.late >= -within || (x.c.next && x.c.next.date === keyOf(now))).sort((a, b) => b.late - a.late);
 }

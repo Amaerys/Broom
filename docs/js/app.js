@@ -14,6 +14,7 @@ import * as CZ from './custom.js';
 import * as HUB from './hub.js';
 import * as MIG from './migrate.js';
 import * as HU from './home-ui.js';
+import * as HO from './house.js';
 import * as KU from './kitchen-ui.js';
 import * as SH from './shop-ui.js';
 import * as LU from './life-ui.js';
@@ -22,7 +23,7 @@ import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -125,7 +126,7 @@ function quickAdd() {
 }
 
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], chores: ['home'], home: ['home'], chore: ['home', 'new'], plan: ['kitchen', 'week'], kitchen: ['kitchen', 'week'], recipes: ['kitchen', 'recipes'], recipe: ['kitchen', 'new'], shop: ['shop', 'list'], list: ['shop', 'list'], add: ['shop', 'add'], fridge: ['shop', 'fridge'], bills: ['life', 'bills'], life: ['life', 'bills'], car: ['car', 'overview'], service: ['car', 'service'], papers: ['car', 'papers'], insurance: ['car', 'papers'], trip: ['car', 'trip'], anatomy: ['car', 'anatomy'] };
+const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], plan: ['kitchen', 'week'], kitchen: ['kitchen', 'week'], recipes: ['kitchen', 'recipes'], recipe: ['kitchen', 'new'], shop: ['shop', 'list'], list: ['shop', 'list'], add: ['shop', 'add'], fridge: ['shop', 'fridge'], bills: ['life', 'bills'], life: ['life', 'bills'], car: ['car', 'overview'], service: ['car', 'service'], papers: ['car', 'papers'], insurance: ['car', 'papers'], trip: ['car', 'trip'], anatomy: ['car', 'anatomy'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -176,6 +177,7 @@ function go(view, part) {
   if (view === 'kitchen' && part) KU.kitchenPart(part === 'new' ? 'recipes' : part);
   if (view === 'shop' && part) SH.shopPart(part === 'add' ? 'list' : part);
   if (view === 'car' && part) CU.carPart(part);
+  if (view === 'home' && part) HU.homePart(part === 'new' ? 'chores' : part);
   if (view === 'life' && ['car', 'anatomy'].includes(part)) { CU.carPart(part); view = 'car'; }
   show(view);
 }
@@ -506,7 +508,8 @@ function openSearch() {
   if (document.querySelector('.search')) return;
   const s = S(), all = [];
   for (const r of K.recipeList(s)) all.push({ name: `${r.icon} ${r.title}`, sub: ['recipe', ...r.tags, ...r.ingredients.map(i => i.item)].join(' · '), open: () => KU.recipeSheet(r) });
-  for (const c of C.choreList(s)) all.push({ name: `${c.icon} ${c.title}`, sub: `chore · every ${c.every} days`, open: () => { go('home'); setTimeout(() => HU.planFor(c.id), 50); } });
+  for (const c of C.choreList(s)) all.push({ name: `${c.icon} ${c.title}`, sub: `chore · every ${c.every} days`, open: () => { go('home', 'chores'); setTimeout(() => HU.planFor(c.id), 50); } });
+  for (const x of HO.supplyList(s)) all.push({ name: `${x.icon} ${x.name}`, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
   for (const f of K.foodList(s)) all.push({ name: `🧊 ${f.name}`, sub: `in the ${f.where}${f.expires ? ` · best before ${fmtDate(fromKey(f.expires)).slice(0, 5)}` : ''}`, open: () => go('shop', 'fridge') });
   for (const x of K.openShop(s)) all.push({ name: `🛒 ${x.name}`, sub: 'on the shopping list', open: () => go('shop', 'list') });
   for (const b of L.billList(s)) all.push({ name: `${b.icon} ${b.title}`, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => go('life', 'bills') });
@@ -566,13 +569,13 @@ function applyRestore(next, { merge = false } = {}) {
 }
 function undoRestore() { const snap = preRestore(); if (!snap?.state) { toast('Nothing to undo'); return; } store.replaceState(snap.state, { bump: true, exact: S() }); dropPreRestore(); render(); toast(`Back to your data from ${when(snap.at)}`, 'ok'); }
 async function repairSheet() {
-  const body = h('div', {}, h('div', { class: 'muted small' }, 'Looking through Drive › ' + S().settings.driveFolder + '…'));
+  const body = h('div', {}, h('div', { class: 'muted small' }, 'Looking through Calamansi’s Drive folder…'));
   const { close } = sheet([h('h2', {}, 'Check Drive'), body]);
   let rep; try { rep = await G.scanDrive(S().settings.driveFolder); } catch (e) { body.replaceChildren(h('div', { class: 'small' }, e.message)); return; }
   const issues = [...rep.twinFolders, ...rep.twinFiles].filter(t => t.fixable).length;
   body.replaceChildren(...[
-    h('div', { class: 'small' }, `${rep.folders} folders · ${rep.files} files · ${issues ? `${issues} duplicate${issues > 1 ? 's' : ''}` : 'no duplicates'}`),
-    ...rep.twinFolders.map(t => h('div', { class: 'small', style: { marginTop: '6px' } }, t.fixable ? `▸ ${t.path} ×${t.items.length} — contents will be merged into the oldest` : `▸ ${t.path} ×${t.items.length} — belongs to its own app; open that app to tidy it`)),
+    h('div', { class: 'small' }, `${rep.where ? rep.where + ' · ' : ''}${rep.folders} folders · ${rep.files} files · ${issues ? `${issues} duplicate${issues > 1 ? 's' : ''}` : 'no duplicates'}`),
+    ...rep.twinFolders.map(t => h('div', { class: 'small', style: { marginTop: '6px' } }, t.fixable ? `▸ ${t.path} ×${t.items.length} — contents will be merged into the oldest` : t.tagged ? `▸ ${t.path} ×${t.items.length} — Citrus tidies app folders; open Citrus › Check Drive` : `▸ ${t.path} ×${t.items.length} — belongs to its own app; open that app to tidy it`)),
     ...rep.twinFiles.filter(t => t.fixable).map(t => h('div', { class: 'small', style: { marginTop: '6px' } }, `· ${t.path} ×${t.items.length} — newest kept, others to the trash`)),
     h('pre', { class: 'tiny', style: { background: 'var(--bg2)', padding: '10px', borderRadius: '10px', overflow: 'auto', marginTop: '10px', maxHeight: '40vh' } }, rep.tree.join('\n') || '(empty)'),
     issues ? h('button', { class: 'btn primary', style: { marginTop: '10px' }, onClick: async (e) => { e.target.disabled = true; e.target.textContent = 'Fixing…'; try { const r = await G.repairDrive(rep); saveWatch(null); close(); toast(`Fixed: ${r.moved} moved, ${r.trashed} to the trash (restorable for 30 days)`, 'ok'); refreshAll(false, { full: true }); } catch (err) { toast(err.message, 'err'); e.target.disabled = false; e.target.textContent = 'Fix duplicates'; } } }, 'Fix duplicates') : null].filter(Boolean));

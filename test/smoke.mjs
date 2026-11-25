@@ -138,6 +138,24 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
   }
   // Home
   await tab('home'); await sheetCheck(() => p.click('#view-home button:has-text("Find a time") >> nth=0'), 'chore planner'); await sheetCheck(() => p.click('#view-home .chore button[aria-label^="Edit"] >> nth=0'), 'chore editor');
+  // Home › Supplies and The flat (1.5)
+  await tab('home', 'Supplies'); await p.click('#view-home .chips button:has-text("Bin bags")'); await sleep(250);
+  await p.click('#view-home .ho-sup:has-text("Bin bags") .ho-lv button[title="Out"]'); await sleep(300);
+  check(await p.evaluate(() => Object.values(window.__calamansi.store.get().shopping).some(x => x.name === 'Bin bags' && x.cat === 'home' && !x.done)), 'a supply marked out goes on the shopping list');
+  check(/1/.test(await p.locator('#view-home .ho-seg .ho-count').innerText()), 'the Supplies tab shows how many to buy');
+  await clean(p, '#view-home', 'Home › Supplies'); await p.screenshot({ path: `${shots}/${w}-supplies.png`, fullPage: true });
+  await sheetCheck(() => p.click('#view-home .ho-sic >> nth=0'), 'supply editor');
+  await tab('home', 'The flat'); await p.click('#view-home button:has-text("+ Add")'); await sleep(300); await p.fill('.sheet input', 'Flatmate A'); await p.click('.sheet button:has-text("Save")'); await sleep(300);
+  check(await p.evaluate(() => (window.__calamansi.store.get().settings.house?.people || []).length) === 1, 'a flatmate is added');
+  await tab('home', 'Chores'); await p.click('#view-home .chore button[aria-label^="Edit"] >> nth=0'); await sleep(300);
+  await p.click('.sheet .ho-turns button:has-text("Flatmate A")'); await sleep(100); await p.click('.sheet button:has-text("Save")'); await sleep(300);
+  check(await p.evaluate(() => Object.values(window.__calamansi.store.get().chores).some(c => c.turns?.length === 2)), 'a chore now takes turns with the flatmate');
+  check(await p.locator('#view-home .ho-turn').count() >= 1, 'the chore card says whose turn it is');
+  await clean(p, '#view-home', 'Home › Chores with turns'); await p.screenshot({ path: `${shots}/${w}-chores-turns.png`, fullPage: true });
+  await tab('home', 'The flat'); await clean(p, '#view-home', 'Home › The flat'); await p.screenshot({ path: `${shots}/${w}-flat.png`, fullPage: true });
+  check(/Shared chores/.test(await p.locator('#view-home').innerText()) && await p.locator('#view-home .ho-trow').count() === 2, 'The flat shows the shared chores and who did what');
+  await tab('home', 'Chores');
+  check(await p.locator('.topbar .brand svg.mark .seg').count() === 1, 'the signature wheel is in the top bar');
   await sheetCheck(() => p.click('#btnSearch'), 'search').catch(() => {});
   await p.keyboard.press('Escape'); await sleep(200);
   await p.keyboard.press('a'); await sleep(300); check(await p.locator('.sheet h2:has-text("Add to the shopping list")').count() === 1, '“a” opens Add to the list'); await p.keyboard.press('Escape'); await sleep(300);

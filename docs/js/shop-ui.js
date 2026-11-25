@@ -3,6 +3,7 @@
 import { h, toast, keyOf, fromKey, addDays, relDay, fmtDate } from './util.js';
 import * as K from './kitchen.js';
 import * as CZ from './custom.js';
+import * as HO from './house.js';
 
 let ctx = null;
 export function initShop(c) { ctx = c; }
@@ -42,8 +43,9 @@ function itemRow(x) {
   const s = S(), meta = [x.qty ? K.qtyText(x.qty, x.unit) : '', x.for?.length ? `for ${[...new Set(x.for.map(id => s.meals?.[id]).filter(Boolean).map(m => K.mealTitle(s, m)))].slice(0, 2).join(', ')}` : ''].filter(Boolean).join(' · ');
   const tick = () => {
     const before = S(), now = new Date(), toP = cfg().kitchen.toPantry && !x.done;
-    ctx.update(st => { let o = K.updateShop(st, x.id, { done: !x.done }); if (toP) o = K.boughtToPantry(o, x.id, now); return o; }); ctx.render();
+    ctx.update(st => { let o = K.updateShop(st, x.id, { done: !x.done }); if (toP) o = K.boughtToPantry(o, x.id, now); if (!x.done) o = HO.shopTicked(o, x.id, now); return o; }); ctx.render();
     if (toP && x.cat !== 'home') toast(`${x.name} → fridge list`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } });
+    else if (!x.done && x.from === 'supplies') toast(`${x.name}: stocked again at home`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } });
   };
   return h('div', { class: `sp-row ${x.done ? 'done' : ''}` }, h('button', { class: `sp-tick ${x.done ? 'on' : ''}`, role: 'checkbox', 'aria-checked': String(!!x.done), 'aria-label': x.name, onClick: tick }, x.done ? '✓' : ''),
     h('div', { class: 'grow sp-main', onClick: tick }, h('div', { class: 'name' }, x.name), meta ? h('div', { class: 'tiny dim' }, meta) : null),

@@ -9,6 +9,7 @@ import * as L from '../docs/js/life.js';
 import * as CC from '../docs/js/carcare.js';
 import * as PO from '../docs/js/policy.js';
 import * as N from '../docs/js/nutrition.js';
+import * as HO from '../docs/js/house.js';
 import { POLICY_TEXT } from './policy-sample.mjs';
 import * as HUB from '../docs/js/hub.js';
 import * as MIG from '../docs/js/migrate.js';
@@ -258,5 +259,44 @@ check(nw.share === 1 && nw.per.protein > 34 && nw.per.fibre > 8 && nw.per.sodium
 const nf = N.ofRecipe(K.cleanRecipe({ title: 'x', serves: 1, ingredients: [{ item: 'mystery paste', qty: 100, unit: 'g', food: 'hummus' }] }));
 check(Math.round(nf.per.kcal) === 166, 'a chosen match counts an unknown ingredient');
 check(N.best(K.cleanRecipe({ title: 'y', serves: 2, kcal: 400, protein: 30, ingredients: [{ item: 'secret', qty: 1, unit: 'pcs' }] })).source === 'recipe', 'too little counted → the recipe’s own figures');
+
+{
+console.log('\nthe flat: turns and supplies (made-up flatmates)');
+let fl = sanitize({ app: 'calamansi', chores: {}, shopping: {}, settings: {} });
+fl = HO.addPerson(fl, 'Flatmate A'); fl = HO.addPerson(fl, 'Flatmate B'); fl = HO.addPerson(fl, 'flatmate a');
+const [pa, pb] = HO.people(fl);
+check(HO.people(fl).length === 2 && pa.name === 'Flatmate A', 'flatmates are added once (same name twice is ignored)');
+fl = C.addChore(fl, { id: 'bins', title: 'Take the bins out', every: 3, mins: 10, lastDone: k(14), turns: ['me', pa.id, pb.id] }, NOW);
+fl = C.addChore(fl, { id: 'mine', title: 'Iron scrubs', every: 7, mins: 40, lastDone: k(1) }, NOW);
+check(C.shared(fl.chores.bins) && !C.shared(fl.chores.mine) && C.whoseTurn(fl.chores.mine) === 'me', 'a chore with flatmates is shared; one without is yours');
+check(C.whoseTurn(fl.chores.bins) === 'me', 'nobody has done it yet → the first in the rota');
+fl = C.markDone(fl, 'bins', k(15)); check(C.whoseTurn(fl.chores.bins) === pa.id && fl.chores.bins.doneBy.at(-1)[1] === 'me', 'you did it → Flatmate A is next');
+fl = C.markDone(fl, 'bins', k(16), pa.id); check(C.whoseTurn(fl.chores.bins) === pb.id, 'A did it → B is next');
+fl = C.markDone(fl, 'bins', k(16), 'me'); check(C.whoseTurn(fl.chores.bins) === pa.id, 'you covered for B → the turn goes on from you');
+check(C.doneSince(fl, k(15)) === 2 && C.doneSince(fl, k(15), { mineOnly: true }) === 2 && C.doneSince(S0, k(1), { mineOnly: true }) === 5, 'Citrus counts only your own ticks');
+check(C.tally(fl, k(1))[pa.id] === 1 && C.tally(fl, k(1)).me === 2, 'who did what');
+const fm = C.moveDone(fl, 'bins', k(16), k(15)); check(fm.chores.bins.doneBy.filter(x => x[0] === k(15)).length === 2, '“It was yesterday” moves who-did-it too');
+const notMine = C.addChore(fl, { ...fl.chores.bins, lastDone: k(10) }, NOW);
+check(!C.dueSoon(notMine, NOW).some(x => x.c.id === 'bins') && C.dueSoon(notMine, NOW, 1, { all: true }).some(x => x.c.id === 'bins'), 'Today and Citrus skip a flatmate’s turn');
+check(/Take the bins out — Flatmate A \(overdue\)/.test(HO.rotaText(notMine, NOW)), `the WhatsApp text: ${HO.rotaText(notMine, NOW).split('\n')[1]}`);
+const gone = HO.removePerson(fl, pa.id); check(HO.people(gone).length === 1 && !gone.chores.bins.turns.includes(pa.id) && gone.chores.bins.doneBy.some(x => x[1] === pa.id), 'moving out: off the list and every rota, history kept');
+const mf = mergeStates(sanitize(JSON.parse(JSON.stringify({ ...fl, updatedAt: 1 }))), sanitize(JSON.parse(JSON.stringify(fl))));
+check(mf.chores.bins.turns.length === 3 && mf.chores.bins.doneBy.length === 3 && mf.settings.house.people.length === 2, 'turns, who-did-it and the flatmates survive a merge');
+
+let hs = HO.addSupply(fl, { name: 'Bin bags', icon: '🗑️' }); const bid = Object.keys(hs.supplies)[0];
+hs = HO.addSupply(hs, { name: 'bin bags' }); check(Object.keys(hs.supplies).length === 1, 'a supply is added once');
+hs = HO.setLevel(hs, bid, 'low', NOW); const row = hs.supplies[bid].shop;
+check(hs.shopping[row]?.cat === 'home' && hs.shopping[row].from === 'supplies' && hs.shopping[row].supply === bid, 'running low → on the shopping list as Household');
+hs = HO.setLevel(hs, bid, 'out', NOW); check(Object.values(hs.shopping).filter(x => x.supply === bid).length === 1, 'out after low: still one row');
+let h2 = HO.setLevel(hs, bid, 'ok', NOW); check(!h2.shopping[row] && h2.supplies[bid].level === 'ok', 'back to “got it” before buying: the row goes');
+hs = K.updateShop(hs, row, { done: true }); hs = HO.shopTicked(hs, row, NOW);
+check(hs.supplies[bid].level === 'ok' && hs.supplies[bid].bought.at(-1) === k(16) && !K.boughtToPantry(hs, row, NOW).pantry?.[row], 'ticked off on the list → stocked again (and never put in the fridge)');
+let h3 = HO.markBought(HO.setLevel(hs, bid, 'low', NOW), bid, k(16), { dropRow: true }); check(!K.openShop(h3).some(x => x.supply === bid), 'bought from Supplies → its open row goes');
+let us = HO.addSupply(sanitize({ supplies: {} }), { name: 'Dish soap', bought: [k(1), k(11), k(21)] }); const uid0 = Object.keys(us.supplies)[0];
+check(HO.usualDays(us.supplies[uid0]) === 10 && HO.probablyLow(us.supplies[uid0], new Date(2026, 11, 1)) && !HO.probablyLow(us.supplies[uid0], day(22)), 'it learns how long it lasts and says when it is probably low');
+const st5 = HUB.buildStatus(HO.setLevel(hs, bid, 'out', NOW), NOW);
+check(st5.extra.supplies.need[0]?.name === 'Bin bags' && st5.metrics.some(m => m.key === 'supplies-low') && !JSON.stringify(st5).includes('Flatmate'), 'Citrus sees supplies to buy, never flatmates’ names');
+check(sanitize({ supplies: { a: { name: 'x', bought: 'no' }, b: 'junk', c: {} } }).supplies.a.bought.length === 0 && !sanitize({ supplies: { b: 'junk' } }).supplies.b, 'broken supplies are repaired or dropped');
+}
 
 if (bad()) { console.log(`${bad()} check(s) FAILED`); process.exit(1); }

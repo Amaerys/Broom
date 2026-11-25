@@ -3,9 +3,13 @@
 import { h, toast, keyOf, fromKey, addDays, relDay, fmtMin, fmtDur, DAY_SHORT } from './util.js';
 import * as C from './chores.js';
 import * as CAL from './chores-cal.js';
+import * as HO from './house.js';
 
-let ctx = null;
+let ctx = null, seg = 'chores';
 export function initHome(c) { ctx = c; }
+const SEGS = [['chores', 'Chores'], ['supplies', 'Supplies'], ['flat', 'The flat']];
+/** Deep links: ?do=supplies, ?do=flat. */
+export function homePart(p) { if (SEGS.some(([id]) => id === p)) seg = p; }
 const S = () => ctx.S();
 const field = (label, ...inputs) => h('div', { class: 'field' }, label ? h('label', {}, label) : null, ...inputs);
 const asDate = (d) => typeof d === 'string' ? fromKey(d) : d;
@@ -40,13 +44,14 @@ async function schedule(c, slot) {
 }
 
 /** Done ✓ (Home and Today): a plan still ahead of now leaves the calendar; Undo and "It was yesterday" ride on the toast. */
-async function done(c) {
+async function done(c, who = null) {
   const prev = S().chores?.[c.id]; if (!prev) return;
   const now = new Date(), ahead = prev.next && fromKey(prev.next.date).getTime() + prev.next.start * 6e4 > +now;
-  const today = keyOf(now);
-  ctx.update(s => C.markDone(s, c.id, today)); ctx.render(); ctx.cheer?.();
+  const today = keyOf(now), by = who || C.whoseTurn(prev);
+  ctx.update(s => C.markDone(s, c.id, today, by)); ctx.render(); if (by === 'me') ctx.cheer?.();
   const gone = ahead ? await CAL.remove(prev.next) : '';
-  actionToast(`${c.title} done${gone ? ` · ${sayRemoved(gone).replace('Old time', 'plan')}` : ''}`, [
+  const after = C.shared(prev) ? ` · next: ${HO.nameOf(S(), C.whoseTurn(S().chores[c.id])).replace(/^You$/, 'you')}` : '';
+  actionToast(`${c.title} done${by !== 'me' ? ` by ${HO.nameOf(S(), by)}` : ''}${after}${gone ? ` · ${sayRemoved(gone).replace('Old time', 'plan')}` : ''}`, [
     ['Undo', () => { ctx.update(s => ctx.revert(s, 'chores', 'chore', c.id, gone ? { ...prev, next: null } : prev)); ctx.render(); }],
     ['It was yesterday', () => { ctx.update(s => C.moveDone(s, c.id, today, keyOf(addDays(now, -1)))); ctx.render(); }]]);
 }
@@ -86,14 +91,20 @@ export function editSheet(c) {
   const t = h('input', { value: c?.title || '', placeholder: 'e.g. Room cleaning', maxlength: C.LIMITS.title }), ic = h('input', { value: c?.icon || '🏠', style: { width: '70px' }, 'aria-label': 'Icon' }),
     ev = h('input', { type: 'number', min: 1, max: 365, value: c?.every || 7, inputmode: 'numeric' }), mn = h('input', { type: 'number', min: 5, max: 480, value: c?.mins || 60, inputmode: 'numeric' }), ld = h('input', { type: 'date', value: c?.lastDone || '', max: today });
   const err = h('div', { class: 'ch-err', role: 'alert' }); let dupOk = false;
+  const folks = HO.people(S()); let turns = c?.turns?.length ? [...c.turns] : ['me'];
+  const turnBox = h('div', { class: 'chips ho-turns' });
+  const drawTurns = () => turnBox.replaceChildren(...[{ id: 'me', name: 'You' }, ...folks].map(p => { const on = turns.includes(p.id), n = turns.indexOf(p.id) + 1;
+    return h('button', { class: `chip${on ? ' sel' : ''}`, 'aria-pressed': String(on), onClick: () => { turns = on ? turns.filter(x => x !== p.id) : [...turns, p.id]; if (!turns.length) turns = ['me']; drawTurns(); } }, on && turns.length > 1 ? `${n}. ${p.name}` : p.name); }));
+  drawTurns();
+  const turnField = folks.length ? field('Who takes turns (in this order)', turnBox) : h('div', { class: 'tiny dim ho-hint' }, 'Share it with flatmates: add them under Home › The flat.');
   const save = h('button', { class: 'btn primary grow', onClick: () => {
-    const v = { id: c?.id, title: t.value, icon: ic.value, every: ev.value, mins: mn.value, lastDone: ld.value }, bad = C.validate(v, S());
+    const v = { id: c?.id, title: t.value, icon: ic.value, every: ev.value, mins: mn.value, lastDone: ld.value, turns: turns.length === 1 && turns[0] === 'me' ? [] : turns }, bad = C.validate(v, S());
     const hard = [bad.title, bad.every, bad.mins, bad.lastDone].filter(Boolean);
     if (hard.length) { err.textContent = hard.join(' · '); return; }
     if (bad.dup && !dupOk) { err.textContent = `${bad.dup}. Tap again to add it anyway.`; dupOk = true; save.textContent = 'Save anyway'; return; }
     ctx.update(s => c ? C.updateChore(s, c.id, v) : C.addChore(s, v)); box.close(); ctx.render(); } }, 'Save');
   t.addEventListener('input', () => { dupOk = false; save.textContent = 'Save'; err.textContent = ''; });
-  const box = ctx.sheet([h('h2', {}, c ? 'Edit chore' : 'New chore'), h('div', { class: 'ch-name-row' }, field('Icon', ic), field('Name', t)), h('div', { class: 'grid2' }, field('Repeat every (days)', ev), field('Takes (minutes)', mn)), field('Last done', ld), err,
+  const box = ctx.sheet([h('h2', {}, c ? 'Edit chore' : 'New chore'), h('div', { class: 'ch-name-row' }, field('Icon', ic), field('Name', t)), h('div', { class: 'grid2' }, field('Repeat every (days)', ev), field('Takes (minutes)', mn)), field('Last done', ld), turnField, err,
     h('div', { class: 'row wrap' }, save,
       c ? h('button', { class: 'btn danger', onClick: async () => { const prev = S().chores?.[c.id], n = prev?.next; ctx.update(s => C.deleteChore(s, c.id)); box.close(); ctx.render(); const r = n ? await CAL.remove(n) : '';
         toast(`${c.title} deleted${r ? ` · ${sayRemoved(r).replace('Old time', 'its plan')}` : ''}`, '', { action: { label: 'Undo', run: () => { ctx.update(s => ctx.revert(s, 'chores', 'chore', c.id, { ...prev, next: null })); ctx.render(); } } }); } }, 'Delete') : null)]);
@@ -104,20 +115,31 @@ export function editSheet(c) {
 const askLast = (c) => h('div', { class: 'ch-ask' }, h('span', { class: 'tiny dim' }, 'Last done?'),
   [['today', 'Today'], ['few', 'A few days ago'], ['week', 'A week+ ago']].map(([k, l]) => h('button', { class: 'chip', onClick: () => { ctx.update(s => C.updateChore(s, c.id, { lastDone: C.lastDoneFrom(k, c) })); ctx.render(); } }, l)));
 
-const card = (c) => { const st = status(c);
-  return h('div', { class: `card chore st-${st.cls}` },
-    h('div', { class: 'row' }, h('div', { class: 'ch-ic' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, `every ${plural(c.every, 'day')} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone))}` : ''}`)), h('button', { class: 'btn sm ghost', 'aria-label': `Edit ${c.title}`, onClick: () => editSheet(c) }, '⋯')),
-    h('div', { class: `ch-status ${st.cls}` }, st.text),
+/** Someone else's turn: say whose, let them tick it ("Faisal did it"), or you did it instead. */
+function lastBy(c) { const l = (c.doneBy || []).slice(-1)[0]; return l ? ` · last by ${HO.nameOf(S(), l[1]).replace(/^You$/, 'you')}` : ''; }
+const card = (c) => { const st = status(c), sh = C.shared(c), mine = C.myTurn(c), who = C.whoseTurn(c);
+  return h('div', { class: `card chore st-${st.cls}${sh ? ' ho-shared' : ''}${sh && !mine ? ' ho-theirs' : ''}` },
+    h('div', { class: 'row' }, h('div', { class: 'ch-ic' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, `every ${plural(c.every, 'day')} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone))}` : ''}${sh ? lastBy(c) : ''}`)), h('button', { class: 'btn sm ghost', 'aria-label': `Edit ${c.title}`, onClick: () => editSheet(c) }, '⋯')),
+    h('div', { class: 'row ho-strow' }, h('div', { class: `ch-status ${st.cls} grow` }, st.text), sh ? h('span', { class: `ho-turn${mine ? ' me' : ''}` }, HO.turnText(S(), c)) : null),
     !c.lastDone ? askLast(c) : null,
-    h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => planSheet(c) }, c.next ? 'Re-plan' : 'Find a time'), h('button', { class: 'btn primary grow', onClick: () => done(c) }, 'Done ✓'))); };
+    sh && !mine
+      ? h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => done(c, 'me') }, 'I did it'), h('button', { class: 'btn primary grow', onClick: () => done(c, who) }, `${HO.nameOf(S(), who)} did it ✓`))
+      : h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => planSheet(c) }, c.next ? 'Re-plan' : 'Find a time'), h('button', { class: 'btn primary grow', onClick: () => done(c, 'me') }, 'Done ✓'))); };
 
 export function renderHome() {
+  const sup = HO.needed(S()).length;
+  const head = [h('h1', {}, 'Home'), h('div', { class: 'seg ho-seg', role: 'tablist' }, SEGS.map(([id, l]) => h('button', { class: seg === id ? 'active' : '', role: 'tab', 'aria-selected': String(seg === id), onClick: () => { seg = id; ctx.render(); window.scrollTo(0, 0); } }, l, id === 'supplies' && sup ? h('span', { class: 'ho-count' }, String(sup)) : null)))];
+  return [...head, ...(seg === 'supplies' ? suppliesView() : seg === 'flat' ? flatView() : choresView())];
+}
+function choresView() {
   const now = new Date(), list = C.choreList(S(), now), have = new Set(list.map(c => c.title.toLowerCase()));
   const late = list.filter(c => c.lastDone && C.daysLate(c, now) > 0).length, plan = list.filter(c => c.next && c.next.date >= keyOf(now)).length;
   const dueNow = list.filter(c => !(c.next && c.next.date >= keyOf(now)) && (!c.lastDone || C.daysLate(c, now) === 0)).length;
   const sum = list.length ? [late ? `${late} overdue` : '', dueNow ? `${dueNow} due today` : '', plan ? `${plan} planned` : ''].filter(Boolean).join(' · ') || 'all on track' : '';
-  const out = [h('h1', {}, 'Home'), h('div', { class: 'small muted ch-lead' }, 'Chores fitted around your shifts: days off first, short ones after work, never right before a night.', sum ? h('b', { class: 'ch-sum' }, ` ${sum}`) : null)];
-  out.push(h('div', { class: 'ch-grid' }, ...list.map(card)));
+  const out = [h('div', { class: 'small muted ch-lead' }, 'Chores fitted around your shifts: days off first, short ones after work, never right before a night.', sum ? h('b', { class: 'ch-sum' }, ` ${sum}`) : null)];
+  const mine = list.filter(c => C.myTurn(c)), theirs = list.filter(c => !C.myTurn(c));
+  out.push(h('div', { class: 'ch-grid' }, ...mine.map(card)));
+  if (theirs.length) out.push(h('div', { class: 'ho-sub' }, 'Flatmates’ turns'), h('div', { class: 'ch-grid' }, ...theirs.map(card)));
   const rest = C.PRESETS.filter(p => !have.has(p.title.toLowerCase()));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with'), h('div', { class: 'chips' }, rest.map(p => h('button', { class: 'chip', onClick: () => { ctx.update(s => C.addChore(s, p)); ctx.render(); } }, `${p.icon} ${p.title}`)), h('button', { class: 'chip', onClick: () => editSheet(null) }, '+ Your own'))));
   return out;
@@ -132,3 +154,77 @@ export function todayCard() {
 }
 /** Open the planner for a chore (deep links, search). */
 export const planFor = (id) => { const c = S().chores?.[id]; if (c) planSheet(c); };
+
+// ───────────────────────── Supplies (1.5)
+function supplySheet(x) {
+  const n = h('input', { value: x?.name || '', placeholder: 'e.g. Dish soap', maxlength: 40 }), ic = h('input', { value: x?.icon || '🧴', style: { width: '70px' }, 'aria-label': 'Icon' });
+  const shared = h('input', { type: 'checkbox', checked: x ? !!x.shared : HO.people(S()).length > 0 });
+  const box = ctx.sheet([h('h2', {}, x ? 'Edit supply' : 'New supply'), h('div', { class: 'ch-name-row' }, field('Icon', ic), field('Name', n)),
+    h('label', { class: 'row ho-check' }, shared, h('span', {}, 'Shared with the flat')),
+    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => {
+      if (!n.value.trim()) { n.focus(); return; }
+      ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value, shared: shared.checked }) : HO.addSupply(s, { name: n.value, icon: ic.value, shared: shared.checked })); box.close(); ctx.render(); } }, 'Save'),
+      x ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removeSupply(s, x.id)); box.close(); ctx.render(); toast(`${x.name} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);
+  box.box.classList.add('ch-sheet');
+}
+function supplyRow(x, now) {
+  const since = HO.sinceBought(x, now), usual = HO.usualDays(x), hint = HO.probablyLow(x, now);
+  const meta = [since != null ? `bought ${since === 0 ? 'today' : relDay(addDays(now, -since))}` : 'not bought yet', usual ? `lasts about ${plural(usual, 'day')}` : '', x.shared ? 'shared' : '', x.level !== 'ok' && x.shop && S().shopping?.[x.shop] ? 'on the list' : ''].filter(Boolean).join(' · ');
+  const set = (lv) => { const before = S(); ctx.update(s => HO.setLevel(s, x.id, lv, now)); ctx.render(); if (lv !== 'ok') toast(`${x.name} → shopping list`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
+  return h('div', { class: `ho-sup lv-${x.level}${hint ? ' hint' : ''}` },
+    h('button', { class: 'ho-sic', 'aria-label': `Edit ${x.name}`, onClick: () => supplySheet(x) }, x.icon),
+    h('div', { class: 'grow ho-smain' }, h('div', { class: 'name' }, x.name), h('div', { class: 'tiny dim' }, hint ? `Probably running low — ${meta}` : meta)),
+    h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => h('button', { class: x.level === lv ? 'on' : '', 'aria-pressed': String(x.level === lv), title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }, lv === 'ok' ? '✓' : lv === 'low' ? '½' : '✕'))));
+}
+function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()), { dropRow: true })); ctx.render();
+  toast(`${x.name} stocked`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
+function suppliesView() {
+  const now = new Date(), list = HO.supplyList(S(), now), need = list.filter(x => x.level !== 'ok'), have = new Set(list.map(x => x.name.toLowerCase()));
+  const out = [h('div', { class: 'small muted ch-lead' }, 'Soap, bin bags, gas and the rest. Mark one ½ (running low) or ✕ (out) and it goes on the shopping list; tick it off there and it is stocked again here.',
+    need.length ? h('b', { class: 'ch-sum' }, ` ${need.length} to buy`) : list.length ? h('b', { class: 'ch-sum' }, ' all stocked') : null)];
+  if (list.length) out.push(h('div', { class: 'card ho-supcard' }, list.map(x => supplyRow(x, now)),
+    need.length ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn sm grow', onClick: () => ctx.go('shop') }, `🛒 Open the shopping list (${need.length})`)) : null));
+  const rest = HO.PRESETS.filter(([n]) => !have.has(n.toLowerCase()));
+  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with what you keep at home'),
+    h('div', { class: 'chips' }, rest.map(([n, ic]) => h('button', { class: 'chip', onClick: () => { ctx.update(s => HO.addSupply(s, { name: n, icon: ic, shared: HO.people(s).length > 0 })); ctx.render(); } }, `${ic} ${n}`)), h('button', { class: 'chip', onClick: () => supplySheet(null) }, '+ Your own'))));
+  return out;
+}
+
+// ───────────────────────── The flat (1.5)
+const initials = (n) => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : Array.from(w[0]).slice(0, 2).join('')).toUpperCase(); };
+function personSheet(p) {
+  const n = h('input', { value: p?.name || '', placeholder: 'First name or nickname', maxlength: 24 });
+  const err = h('div', { class: 'ch-err', role: 'alert' });
+  const box = ctx.sheet([h('h2', {}, p ? 'Edit flatmate' : 'Add a flatmate'), field('Name', n), err,
+    h('div', { class: 'tiny dim' }, 'Only a name, kept in your own Drive. Nothing is sent to them.'),
+    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => {
+      const v = n.value.trim(); if (!v) { n.focus(); return; }
+      if (HO.people(S()).some(x => x.id !== p?.id && x.name.toLowerCase() === v.toLowerCase())) { err.textContent = `${v} is already here`; return; }
+      if (!p && HO.people(S()).length >= HO.LIMIT_PEOPLE) { err.textContent = `Up to ${HO.LIMIT_PEOPLE} flatmates`; return; }
+      ctx.update(s => p ? HO.renamePerson(s, p.id, v) : HO.addPerson(s, v)); box.close(); ctx.render(); } }, 'Save'),
+      p ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removePerson(s, p.id)); box.close(); ctx.render(); toast(`${p.name} moved out (taken off every rota)`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Moved out') : null)]);
+  box.box.classList.add('ch-sheet');
+}
+async function shareRota() {
+  const text = HO.rotaText(S()); if (!text) { toast('No shared chores due this week'); return; }
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('Copied: paste it in the flat’s WhatsApp group', 'ok'); } catch { toast('Could not copy', 'err'); }
+}
+function flatView() {
+  const s = S(), now = new Date(), folks = HO.people(s), sharedChores = C.choreList(s, now).filter(c => C.shared(c));
+  const since = keyOf(addDays(now, -30)), t = C.tally(s, since), everyone = [{ id: 'me', name: 'You' }, ...folks], top = Math.max(1, ...everyone.map(p => t[p.id] || 0));
+  const out = [h('div', { class: 'small muted ch-lead' }, 'Who you share the flat with. Shared chores take turns; Today and Citrus only show you your own turns.')];
+  out.push(h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Flatmates'), h('button', { class: 'btn sm', onClick: () => personSheet(null) }, '+ Add')),
+    h('div', { class: 'ho-people' }, h('div', { class: 'ho-person me' }, h('span', { class: 'ho-av' }, 'You'), h('span', { class: 'tiny dim' }, 'you')),
+      ...folks.map(p => h('button', { class: 'ho-person', onClick: () => personSheet(p) }, h('span', { class: 'ho-av' }, initials(p.name)), h('span', { class: 'tiny' }, p.name)))),
+    !folks.length ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Add the people you live with, then pick who takes turns on each chore (Edit chore › Who takes turns).') : null));
+  if (folks.length) {
+    out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Last 30 days'), h('div', { class: 'ho-tally' }, everyone.map(p => { const n = t[p.id] || 0;
+      return h('div', { class: 'ho-trow' }, h('span', { class: 'ho-tname' }, p.name), h('span', { class: 'ho-bar' }, h('i', { style: { width: `${Math.round(n / top * 100)}%` } })), h('b', {}, String(n))); })),
+      h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Chores ticked off per person on shared rotas.')));
+    out.push(h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Shared chores'), sharedChores.length ? h('button', { class: 'btn sm', onClick: shareRota }, '📤 Send this week') : null),
+      sharedChores.length ? sharedChores.map(c => h('div', { class: 'row ch-line' }, h('span', { class: 'ch-ic sm' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, C.turnsOf(c).map(id => HO.nameOf(s, id)).join(' → '))), h('span', { class: `ho-turn${C.myTurn(c) ? ' me' : ''}` }, HO.turnText(s, c))))
+        : h('div', { class: 'tiny dim' }, 'None yet. Open a chore (⋯) and pick who takes turns.')));
+  }
+  return out;
+}

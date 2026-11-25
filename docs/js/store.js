@@ -22,6 +22,7 @@ function defaults() {
     pantry: {},               // id -> what is in the fridge, freezer or cupboard {name, qty, unit, where, expires, cat, fromMeal, at}
     shopping: {},             // id -> {name, qty, unit, cat, done, from: 'meals' | 'me', for: [meal ids], at}
     bills: {},                // id -> bill, renewal or subscription {title, icon, kind, amount, every (months, 0 = once), due, autopay, paid: [dateKeys], note, at}
+    supplies: {},             // id -> household supply {name, icon, level: ok|low|out, bought: [dateKeys], shared, shop (its shopping-list row), at}
     cars: {},                 // id -> {name, istimara, fahas, insurance (expiry dates), serviceMonths, serviceKm, lastService, lastServiceKm, odo, odoAt, at}
     deleted: {},              // tombstones 'chore:<id>' | 'recipe:<id>' | 'meal:<id>' … -> time, so deletions survive merges
     stamps: {},               // edit times of values that have no `at` of their own: 'set:<k>'
@@ -36,11 +37,11 @@ function defaults() {
 // Map collections whose values are records (objects): collection -> tombstone prefix. The merge and the sanitizer both read this table,
 // so a collection added here is cleaned on load and merged record by record.
 export const RECORD_MAPS = {
-  chores: 'chore', recipes: 'recipe', meals: 'meal', pantry: 'food', shopping: 'shop', bills: 'bill', cars: 'car',
+  chores: 'chore', recipes: 'recipe', meals: 'meal', pantry: 'food', shopping: 'shop', bills: 'bill', cars: 'car', supplies: 'supply',
 };
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
 const FIELDS = {
-  chores: { title: 's' }, recipes: { title: 's', ingredients: 'a', steps: 'a', tags: 'a' }, meals: { date: 's', slot: 's' }, pantry: { name: 's' }, shopping: { name: 's' }, bills: { title: 's' }, cars: { name: 's' },
+  chores: { title: 's' }, recipes: { title: 's', ingredients: 'a', steps: 'a', tags: 'a' }, meals: { date: 's', slot: 's' }, pantry: { name: 's' }, shopping: { name: 's' }, bills: { title: 's' }, cars: { name: 's' }, supplies: { name: 's', bought: 'a' },
 };
 const CELL_MAPS = [];                            // id -> dateKey -> cell record
 const NUM_MAPS = ['deleted', 'stamps'];          // key -> number
@@ -64,7 +65,7 @@ export function sanitize(input, report = { fixed: 0, notes: [] }) {
   };
   for (const k of Object.keys(RECORD_MAPS)) mapOf(k, (v, id) => {
     if (!isObj(v)) return undefined;
-    const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name' }[k];
+    const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name', supplies: 'name' }[k];
     if (NAME && typeof v[NAME] !== 'string' && typeof v[NAME] !== 'number') return undefined;   // nothing to show for a record without a name
     if (k === 'meals' && !/^\d{4}-\d\d-\d\d$/.test(v.date || '')) return undefined;             // a meal belongs to a day
     let r = v;
