@@ -24,7 +24,7 @@ export function dayTip(dk) {
     case 'night': return `Coming off a night and back on at ${hm(sh.start)}: sleep first, something light now, a proper meal when you wake.`;
     case 'postnight': return 'After the night: something light, then sleep. Nothing heavy; chores can wait for the afternoon.';
     case 'leave': return 'On leave: a good day for the big chores and a proper cook.';
-    case 'unknown': return 'Mandarin hasn’t shared today’s shift: planned like a day off.';
+    case 'unknown': return 'Opus hasn’t shared today’s shift: planned like a day off.';
     default: return 'Day off: the best day for chores, the shop and a batch cook.';
   }
 }
@@ -35,7 +35,7 @@ function dayCard() {
     h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'title' }, D.KIND_LABEL[dk.kind]), sh.status === 'work' ? h('div', { class: 'td-shift' }, D.shiftText(sh), sh.site ? h('span', { class: 'tiny dim' }, ` · ${sh.site}`) : null) : null), h('span', { class: `td-badge k-${dk.kind}` }, dk.kind === 'off' ? '🌿' : dk.kind === 'day' ? '☀️' : /night/.test(dk.kind) ? '🌙' : dk.kind === 'leave' ? '🏖️' : '❔')),
     h('div', { class: 'small', style: { marginTop: '6px' } }, dayTip(dk)),
     tomorrow.kind === 'first-night' && dk.kind !== 'first-night' && dk.kind !== 'night' ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Tomorrow is a night (${D.shiftText(tomorrow.shift)}): cook today for the packed meals.`) : null,
-    blocks.length ? h('div', { class: 'td-blocks' }, blocks.map(b => h('div', { class: 'tiny' }, `🍊 Citrus planned ${b.start}${b.end ? `–${b.end}` : ''}: ${String(b.title).replace(/^Calamansi:\s*/, '')}`))) : null);
+    blocks.length ? h('div', { class: 'td-blocks' }, blocks.map(b => h('div', { class: 'tiny' }, `🍊 Citrus planned ${b.start}${b.end ? `–${b.end}` : ''}: ${String(b.title).replace(/^(Broom|Calamansi):\s*/, '')}`))) : null);
 }
 function suppliesCard() {
   const need = HO.needed(S()); if (!need.length) return null;
@@ -61,21 +61,21 @@ function foodCard() {
   return h('a', { class: 'card td-app td-zest', href: OT.zestLink('today') }, h('div', { class: 'row' }, h('span', { class: 'td-app-ic' }, '🍋'), h('div', { class: 'title grow' }, 'Food · Zest'), h('span', { class: 'tiny dim' }, 'Open →')),
     lines.map(l => h('div', { class: 'small td-line' }, l)));
 }
-/** The car, from Autolime's status.json: the most urgent thing, the service day, the trip. Tap → Autolime. */
+/** The car, from Autolime's status.json: the most urgent thing, the service day, the trip. Tap → Vehicular. */
 function carCard() {
   const a = ctx.other('autolime');
-  if (!a) return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('span', { class: 'td-app-ic' }, '🚗'), h('span', { class: 'grow' }, h('b', {}, 'The car is in Autolime now'), h('span', { class: 'tiny dim' }, ' · service, papers, fuel, the trip')), h('span', {}, '→'));
+  if (!a) return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('span', { class: 'td-app-ic' }, '🚗'), h('span', { class: 'grow' }, h('b', {}, 'The car is in Vehicular now'), h('span', { class: 'tiny dim' }, ' · service, papers, fuel, the trip')), h('span', {}, '→'));
   const now = new Date(), days = (k) => Math.round((fromKey(k) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
   const lines = [a.summary || a.next?.title || 'All good'];
   if (a.plan && days(a.plan.date) >= 0) lines.push(`🔧 Service ${fmtDate(fromKey(a.plan.date))} (in ${plural(days(a.plan.date), 'day')})${a.plan.items ? ` · ${plural(a.plan.items, 'item')}` : ''}`);
   if (a.trip && days(a.trip.date) >= 0) lines.push(`🛣️ ${a.trip.name || 'Road trip'} from ${fmtDate(fromKey(a.trip.date))}`);
-  return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('div', { class: 'row' }, h('span', { class: 'td-app-ic' }, '🚗'), h('div', { class: 'title grow' }, `${a.car.name} · Autolime`), h('span', { class: 'tiny dim' }, 'Open →')),
+  return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('div', { class: 'row' }, h('span', { class: 'td-app-ic' }, '🚗'), h('div', { class: 'title grow' }, `${a.car.name} · Vehicular`), h('span', { class: 'tiny dim' }, 'Open →')),
     lines.map(l => h('div', { class: 'small td-line' }, l)));
 }
 function actionsCard() {
   return h('div', { class: 'card td-acts' }, h('div', { class: 'title' }, 'Quick'), h('div', { class: 'row wrap' },
     h('button', { class: 'btn sm', onClick: () => HU.editSheet(null) }, '🧹 New chore'), h('button', { class: 'btn sm', onClick: () => ctx.go('home', 'supplies') }, '🧴 Supplies'),
-    h('a', { class: 'btn sm', href: OT.zestLink('shop') }, '🛒 Shopping (Zest)'), h('a', { class: 'btn sm', href: OT.zestLink('plan') }, '🍱 Meals (Zest)'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Car (Autolime)')));
+    h('a', { class: 'btn sm', href: OT.zestLink('shop') }, '🛒 Shopping (Zest)'), h('a', { class: 'btn sm', href: OT.zestLink('plan') }, '🍱 Meals (Zest)'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Car (Vehicular)')));
 }
 export function renderToday() {
   const now = new Date(), c = CZ.custom(S());
@@ -83,6 +83,6 @@ export function renderToday() {
   const make = { day: dayCard, chores: HU.todayCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: actionsCard };
   const cards = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id)).map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
   const calm = !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length;
-  return [head, ...cards, calm ? h('div', { class: 'tiny dim', style: { margin: '6px 2px 12px' } }, 'No chores due, nothing to buy, no bills waiting. 🍋') : null];
+  return [head, ...cards, calm ? HU.sweptFloor('All swept', 'No chores due, nothing to buy, no bills waiting.') : null];
 }
 void fromKey; void plural;

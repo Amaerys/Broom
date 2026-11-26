@@ -1,5 +1,5 @@
 // Calamansi — Home & daily life. Chores fitted around your shifts and shared with flatmates, household supplies, the flat and bills.
-// Split out of Citrus Maxima (16/11/2026); since 2.0 (25/11/2026) food is Zest's and the car Autolime's (others.js links and reads
+// Split out of Citrus Maxima (16/11/2026); since 2.0 (25/11/2026) food is Zest's and the car Vehicular's (others.js links and reads
 // them). Your shifts are read from Mandarin (shifts.json).
 // Vanilla ES modules, no build step.
 import * as store from './store.js';
@@ -20,7 +20,7 @@ import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -53,7 +53,7 @@ async function boot() {
     if (document.querySelector('.sheet-bg, .search')) return;   // tab shortcuts never switch the page behind a sheet
     const tabs = CZ.visibleTabs(S());
     if (/^[1-5]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
-    else if (e.key === 'r') { if (!rt.online) toast('Offline — Calamansi syncs when you are back online'); else refreshAll(true); }
+    else if (e.key === 'r') { if (!rt.online) toast('Offline — Broom syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
     else if (e.key === 's') { go('home', 'supplies'); e.preventDefault(); }
     else if (e.key === 'c') { HU.editSheet(null); e.preventDefault(); }
@@ -100,16 +100,17 @@ function applyLook() { const l = CZ.custom(S()).look, r = document.documentEleme
 function cheer(from) {
   if (!CZ.custom(S()).look.fun || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const r = (from?.getBoundingClientRect?.() || { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const colors = ['var(--orange)', 'var(--pulp)', 'var(--leaf)', '#ffe066', '#ff9f43'];
-  for (let i = 0; i < 18; i++) {
-    const p = document.createElement('i'), a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 90;
-    p.className = 'confetti'; p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 40}px;--r:${Math.random() * 540 - 270}deg;${i % 3 ? '' : 'border-radius:50%;'}`;
+  // Broom: the dust is swept off to the right and a few sparkles rise (terracotta, peach, cream), not confetti
+  const colors = ['#e2714f', '#f0a07f', '#c95a3a', '#ffd2bd'];
+  for (let i = 0; i < 14; i++) {
+    const p = document.createElement('i'), a = -Math.PI / 2 + (Math.random() - .3) * 1.6, d = 40 + Math.random() * 80;
+    p.className = `confetti ${i % 3 ? 'dust' : 'sparkle'}`; p.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]};--dx:${Math.cos(a) * d + 30}px;--dy:${Math.sin(a) * d}px;--r:${Math.random() * 180 - 90}deg;`;
     document.body.append(p); setTimeout(() => p.remove(), 1000);
   }
 }
 /** Undo to an earlier copy, so that it holds on every device (tombstones for what was added since, fresh times for what came back). */
 function undoTo(before) { store.replaceState(before, { bump: true, exact: S() }); render(); toast('Undone'); }
-/** Citrus's planned blocks for Calamansi on a day (hub/citrus/plan.json). */
+/** Citrus's planned blocks for Broom on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
 const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'] };
@@ -137,11 +138,11 @@ function authBanner() {
   return h('div', { class: 'banner' }, h('span', { class: 'grow' }, 'Google needs a tap to reconnect — nothing is lost, sync resumes after.'),
     h('button', { class: 'btn sm primary', onClick: async () => { try { await G.signIn({ renew: G.wasSignedIn() }); refreshAll(true); } catch (e) { try { await G.signIn(); refreshAll(true); } catch (e2) { toast(e2.message, 'err'); } } } }, 'Reconnect'));
 }
-/** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Calamansi" and refreshes its hub. */
+/** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Broom" and refreshes its hub. */
 function backBar() {
   if (!rt.fromCitrus && !rt.fromMandarin) return null;
-  const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=calamansi`] : ['Mandarin', `${MANDARIN_URL}?from=calamansi`];
-  return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromMandarin = false; try { sessionStorage.removeItem('calamansi.fromCitrus'); } catch {} render(); } }, '✕'));
+  const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=calamansi`] : ['Opus', `${MANDARIN_URL}?from=calamansi`];
+  return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromOpus = false; try { sessionStorage.removeItem('calamansi.fromCitrus'); } catch {} render(); } }, '✕'));
 }
 
 const VIEWS = ['today', 'home', 'life', 'more'];
@@ -177,7 +178,7 @@ function render() {
   let body;
   try { body = fn(); } catch (e) { console.error(e); body = crashCard(e); }   // one broken screen never blanks the app
   el.replaceChildren(...[backBar(), authBanner(), body].flat(Infinity).filter(Boolean));
-  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Calamansi'));
+  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Broom'));
   if (focus) { const i = el.querySelector('.kt-search'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'), d = new Date(); if (pt) pt.textContent = rt.view === 'today' ? '' : `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;   // Today says the date in its own heading
@@ -235,7 +236,7 @@ const comparable = (s) => G.fingerprint(stripForRemote(s || {}), ['updatedAt']);
 async function pullState(fromConflict = false) {
   const remote = await G.loadRemoteState(S().settings.driveFolder);
   if (!remote) { store.merged(); scheduleRemoteSave(); return false; }
-  if (typeof remote !== 'object' || (remote.app && remote.app !== 'calamansi')) throw new Error('state.json on Drive is not Calamansi’s — kept your copy (backups are in hub/calamansi/backups)');
+  if (typeof remote !== 'object' || (remote.app && remote.app !== 'calamansi')) throw new Error('state.json on Drive is not Broom’s — kept your copy (backups are in hub/calamansi/backups)');
   const force = fromConflict || store.needsMerge(); store.merged();
   if ((!force && (remote.updatedAt || 0) === (S().updatedAt || 0)) || comparable(remote) === comparable(S())) return false;
   const merged = mergeStates(S(), remote);
@@ -257,7 +258,7 @@ async function syncCalendar(force) {
   rt.calendarAt = Date.now();
 }
 async function refreshAll(manual, { full = false } = {}) {
-  if (!rt.online && manual) { toast('Offline — Calamansi syncs when you are back online'); return; }
+  if (!rt.online && manual) { toast('Offline — Broom syncs when you are back online'); return; }
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
   if (!rt.online) { if (manual) toast('You are offline'); return; }
   if (rt.syncing) { if (manual) toast('Already syncing…'); return; }   // one sync at a time
@@ -316,7 +317,7 @@ function classifyChanges(changes, w) {
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
     if (w.citrus && par.includes(w.citrus) && c.name === 'plan.json') plan.hub = true;
     if ((w.zest && par.includes(w.zest)) || (w.autolime && par.includes(w.autolime))) { if (c.name === 'status.json') plan.hub = true; }
-    if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Calamansi reads appeared: full pass
+    if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Broom reads appeared: full pass
     const tag = c.mimeType === 'application/vnd.google-apps.folder' && !c.trashed && !c.removed ? c.props?.citrusApp : '';
     if (tag && TAG_WATCH[tag] && c.id !== w[TAG_WATCH[tag]]) { G.forgetApp(tag); return null; }   // a folder Calamansi uses got (re)tagged elsewhere: look again
   }
@@ -327,7 +328,7 @@ function classifyChanges(changes, w) {
 const HUB_KEY = 'calamansi.hub';
 function loadHubCache() { try { const j = JSON.parse(localStorage.getItem(HUB_KEY) || 'null'); if (j && typeof j === 'object') rt.hub = { ...rt.hub, ...j }; } catch {} }
 function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.hub)); } catch {} }
-/** Read Mandarin's shifts.json (your shifts), Citrus's plan.json (blocks for Calamansi), Zest's and Autolime's status.json (the
+/** Read Mandarin's shifts.json (your shifts), Citrus's plan.json (blocks for Broom), Zest's and Vehicular's status.json (the
  *  food and car cards on Today; what Zest bought stocks your supplies) and, until the chores are taken over, Citrus's state (once). Read only. */
 async function syncHub({ full = false } = {}) {
   const root = S().settings.driveFolder;
@@ -336,8 +337,8 @@ async function syncHub({ full = false } = {}) {
   rt.hub.zest = OT.cleanStatus(zs?.data, 'zest'); rt.hub.autolime = OT.cleanStatus(al?.data, 'autolime');
   const got = rt.hub.zest?.shopping?.bought || [];
   if (got.length && HO.needed(S()).length) { const r = HO.boughtFrom(S(), got); if (r.stocked.length) { const before = S(); store.update(() => r.state); toast(`Bought in Zest, stocked here: ${r.stocked.join(', ')}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } }); } }
-  if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Mandarin’s shifts.json could not be read'; }
-  else rt.hub.shiftsError = 'Mandarin has not published shifts.json yet';
+  if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
+  else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
   if (pl?.data && typeof pl.data === 'object' && !Array.isArray(pl.data)) rt.hub.plan = { days: pl.data.days && typeof pl.data.days === 'object' ? Object.fromEntries(Object.entries(pl.data.days).filter(([k]) => k >= keyOf(addDays(new Date(), -1))).slice(0, 21)) : {}, at: pl.modifiedTime || '' };
   rt.hub.at = Date.now();
   if (!S().migrated) {
@@ -354,7 +355,7 @@ function offerMigration(citrus, source) {
   setTimeout(() => {
     const { close } = sheet([h('h2', {}, 'Bring your chores over from Citrus?'),
       h('p', { class: 'small' }, `Found in ${source}: ${MIG.describe(counts)}, with when each was last done and any time already planned in your calendar.`),
-      h('p', { class: 'small muted' }, 'Calamansi copies them and owns them from now on. Nothing is deleted in Citrus. Anything you already changed here is kept: for each chore the newest edit wins. A copy of your Calamansi data as it is now is kept on Drive first, and you can Undo.'),
+      h('p', { class: 'small muted' }, 'Broom copies them and owns them from now on. Nothing is deleted in Citrus. Anything you already changed here is kept: for each chore the newest edit wins. A copy of your Broom data as it is now is kept on Drive first, and you can Undo.'),
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); runMigration(citrus, source); } }, 'Bring them over'), h('button', { class: 'btn ghost', onClick: () => { close(); store.update(s => ({ ...s, migrated: { from: 'skipped', at: Date.now(), counts: {} } })); toast('Skipped. You can do it later in Settings › Backup and data.'); } }, 'Not now'))]);
   }, 300);
 }
@@ -384,7 +385,7 @@ async function publish() {
 
 // ---------------- calendar: your events (busy time); chores you plan are put on it by chores-cal.js ----------------
 const busyEvent = (e) => !e.allDay && e.tag !== 'shift' && e.citrus !== 'shift' && !/^(shift|mandarin)$/.test(e.tag || '');
-/** Minutes of `date` you are busy in Google Calendar (timed events only; your shifts come from Mandarin, so its shift mirror is left out). */
+/** Minutes of `date` you are busy in Google Calendar (timed events only; your shifts come from Opus, so its shift mirror is left out). */
 function busyOf(date) {
   const k = keyOf(date), out = [];
   for (const e of rt.events[k] || []) { if (!busyEvent(e)) continue; const a = (e.start - startOfDay(date)) / 60000, b = (e.end - startOfDay(date)) / 60000; if (b > 0 && a < 1440) out.push([Math.max(0, Math.round(a)), Math.min(1440, Math.round(b))]); }
@@ -481,7 +482,7 @@ function openSearch() {
   for (const x of HO.supplyList(s)) all.push({ name: `${x.icon} ${x.name}`, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
   for (const b of L.billList(s)) all.push({ name: `${b.icon} ${b.title}`, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => go('life', 'bills') });
   for (const p of HO.people(s)) all.push({ name: `🏠 ${p.name}`, sub: 'flatmate', open: () => go('home', 'flat') });
-  all.push({ name: '🍋 Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { name: '🚗 Autolime', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
+  all.push({ name: '🍋 Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { name: '🚗 Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
   let sel = 0, hits = [];
   const list = h('div', { class: 'res' });
   const paint = (q) => {
@@ -502,7 +503,7 @@ async function backupsSheet() {
   let list = [];
   try { list = await G.listBackups(S().settings.driveFolder); } catch (e) { return toast(e.message, 'err'); }
   const { close } = sheet([h('h2', {}, 'Restore a daily backup'),
-    h('p', { class: 'small muted' }, 'Calamansi keeps one snapshot of your chores, supplies, flat and bills per day on Drive (its backups folder, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
+    h('p', { class: 'small muted' }, 'Broom keeps one snapshot of your chores, supplies, flat and bills per day on Drive (its backups folder, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
     list.length ? h('div', { class: 'list' }, ...list.map(b => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, b.name.replace(/^state-|\.json$/g, '')), h('div', { class: 'meta' }, `${Math.max(1, Math.round(b.size / 1024))} KB`)),
       h('button', { class: 'btn sm', onClick: async () => { try { const j = await G.readBackup(b.id); close(); restoreSheet(j, { source: `Drive backup ${b.name}` }); } catch (e) { toast(e.message, 'err'); } } }, 'Restore')))) : h('div', { class: 'muted small' }, 'No backups yet — the first is made after today\'s sync.')]);
 }
@@ -521,7 +522,7 @@ function restoreSheet(json, { source = 'Backup file' } = {}) {
     h('div', { class: 'rs-cols' }, h('div', { class: 'card rs-in' }, h('div', { class: 'title' }, 'In the backup'), kv([['Saved', when(sm.savedAt)], ['Holds', describeCounts(sm.counts)]])), h('div', { class: 'card' }, h('div', { class: 'title' }, 'On this device now'), kv([['Saved', when(S().updatedAt)], ['Holds', describeCounts(cur?.counts)]]))),
     older ? h('div', { class: 'small late', style: { margin: '8px 0' } }, 'This backup is older than the data on this device.') : null,
     chk.dropped.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, `Left out: ${chk.dropped.length} part${chk.dropped.length > 1 ? 's' : ''}`), h('div', { class: 'tiny' }, chk.dropped.slice(0, 8).join(' · '))) : null,
-    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Calamansi keeps a copy of your data as it is now, so you can undo.'),
+    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Broom keeps a copy of your data as it is now, so you can undo.'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn danger grow', onClick: () => { close(); applyRestore(chk.state, { merge: false }); } }, 'Replace everything'), h('button', { class: 'btn primary grow', onClick: () => { close(); applyRestore(chk.state, { merge: true }); } }, 'Merge into mine'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 function applyRestore(next, { merge = false } = {}) {
@@ -537,7 +538,7 @@ function applyRestore(next, { merge = false } = {}) {
 }
 function undoRestore() { const snap = preRestore(); if (!snap?.state) { toast('Nothing to undo'); return; } store.replaceState(snap.state, { bump: true, exact: S() }); dropPreRestore(); render(); toast(`Back to your data from ${when(snap.at)}`, 'ok'); }
 async function repairSheet() {
-  const body = h('div', {}, h('div', { class: 'muted small' }, 'Looking through Calamansi’s Drive folder…'));
+  const body = h('div', {}, h('div', { class: 'muted small' }, 'Looking through Broom’s Drive folder…'));
   const { close } = sheet([h('h2', {}, 'Check Drive'), body]);
   let rep; try { rep = await G.scanDrive(S().settings.driveFolder); } catch (e) { body.replaceChildren(h('div', { class: 'small' }, e.message)); return; }
   const issues = [...rep.twinFolders, ...rep.twinFiles].filter(t => t.fixable).length;
@@ -563,7 +564,7 @@ function customiseCard() {
   const numIn = (v, label, lo, hi, onChange) => h('input', { type: 'number', min: lo, max: hi, value: v || '', placeholder: 'off', inputmode: 'numeric', 'aria-label': label, style: { maxWidth: '110px' }, onChange: (e) => onChange(e.target.value === '' ? 0 : +e.target.value) });
   return h('div', { class: 'card cz' }, h('div', { class: 'title' }, 'Customise'), h('div', { class: 'tiny dim' }, 'Synced to all your devices.'),
     sec('Your day', 'when home things can start and end',
-      h('div', { class: 'tiny dim' }, 'Chores are fitted between these, around your shifts. After a night Calamansi always leaves about 8 hours for sleep first.'),
+      h('div', { class: 'tiny dim' }, 'Chores are fitted between these, around your shifts. After a night Broom always leaves about 8 hours for sleep first.'),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Up from'), hmIn(c.day.wake, 'Up from', (m) => set('day', { wake: m }))),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Nothing after'), hmIn(c.day.late, 'Nothing after', (m) => set('day', { late: m <= 6 * 60 ? m + 1440 : m })))),
     sec('Today', 'which cards, in what order',
@@ -594,11 +595,11 @@ function diagnosticsCard() {
     ['Unsaved to Drive', rt.saveDirty ? 'yes — saves on the next sync' : 'no'],
     ['This device', `${store.persistence.ok ? 'saved' : '⚠ ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
     ['Sync issues', (rt.lastProblems || []).length ? rt.lastProblems.join(' · ') : 'none'],
-    ['Shifts from Mandarin', R.has() ? `you: ${R.meName() || 'not picked in Mandarin'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
+    ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Citrus plan', rt.hub.plan ? `read ${rt.hub.plan.at ? new Date(rt.hub.plan.at).toLocaleString('en-GB') : ''}` : 'not read yet'],
     ['Published to the hub', rt.publishedAt ? `status.json at ${new Date(rt.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'not yet this session'],
     ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills`],
-    ['From Zest / Autolime', `${rt.hub.zest ? 'Zest read' : 'Zest not read yet'} · ${rt.hub.autolime ? 'Autolime read' : 'Autolime not read yet'}`],
+    ['From Zest / Vehicular', `${rt.hub.zest ? 'Zest read' : 'Zest not read yet'} · ${rt.hub.autolime ? 'Vehicular read' : 'Vehicular not read yet'}`],
     ['Taken over from Citrus', s.migrated ? (s.migrated.from === 'skipped' ? 'skipped' : `${new Date(s.migrated.at).toLocaleDateString('en-GB')} · ${MIG.describe(s.migrated.counts || {})}`) : 'not yet'],
     ['Queued calendar writes', String((s.outbox || []).length)],
     ['Version', VERSION], ['Online', rt.online ? 'yes' : 'no'], ['Installed', window.matchMedia('(display-mode: standalone)').matches ? 'yes (home screen)' : 'browser tab'],
@@ -611,14 +612,14 @@ function renderMore() {
   const out = [h('h1', {}, 'Settings'), h('div', { class: 'card' }, uiPicker()), customiseCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
-    h('div', { class: 'small muted' }, 'Drive keeps Calamansi in step on all your devices and with your other apps (My Apps › hub › calamansi), and brings your shifts from Mandarin. Calendar takes your events out of your free time and holds the chores you plan.'),
+    h('div', { class: 'small muted' }, 'Drive keeps Broom in step on all your devices and with your other apps (My Apps › hub › calamansi), and brings your shifts from Opus. Calendar takes your events out of your free time and holds the chores you plan.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } await G.init(cid.value.trim() || s.settings.clientId); await G.signIn({ renew: G.wasSignedIn() }).catch(() => G.signIn()); toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null),
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
       h('button', { class: 'btn sm', onClick: async () => { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); try { await G.init(cid.value.trim()); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } } }, 'Save ID'),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Calamansi anyway? Mandarin's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Calamansi keeps its files in My Apps/hub/calamansi/.')))));
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Broom anyway? Opus's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Broom keeps its files in My Apps/hub/calamansi/.')))));
   if (signed) {
     const cals = rt.calendars, writable = cals.filter(c => /owner|writer/.test(c.accessRole || 'owner'));
     out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Calendars'),
@@ -629,19 +630,19 @@ function renderMore() {
       h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Daily backups'), h('button', { class: 'btn sm', onClick: repairSheet }, '🩺 Check Drive'))));
   }
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'Calamansi owns home: chores (shared with flatmates), household supplies, the flat and bills. Food is in Zest and the car in Autolime. Calamansi writes its status.json (what Citrus shows: your chores due, supplies to buy, bills as dated tasks) and reads Mandarin’s shifts, Citrus’s plan, and Zest’s and Autolime’s status for the cards on Today. It never writes into another app’s files.'),
-    R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}.` : 'Shifts: sign in to read them from Mandarin.'),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), h('a', { class: 'btn sm', href: OT.zestLink('today') }, '🍋 Open Zest'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Open Autolime'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
+    h('div', { class: 'small muted' }, 'Broom owns home: chores (shared with flatmates), household supplies, the flat and bills. Food is in Zest and the car in Vehicular. Broom writes its status.json (what Citrus shows: your chores due, supplies to buy, bills as dated tasks) and reads Opus’s shifts, Citrus’s plan, and Zest’s and Vehicular’s status for the cards on Today. It never writes into another app’s files.'),
+    R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}.` : 'Shifts: sign in to read them from Opus.'),
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Opus'), h('a', { class: 'btn sm', href: OT.zestLink('today') }, '🍋 Open Zest'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Open Vehicular'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(diagnosticsCard());
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Calamansi backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring chores over from Citrus') : null,
       oldCopyButton(),
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
-    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Calamansi ${VERSION} · Home & daily life · your data lives in this browser and your own Google Drive.`)));
+    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Broom ${VERSION} · Home & daily life · your data lives in this browser and your own Google Drive.`)));
   return out;
 }
 /** The kitchen and car records from before 2.0 stay in Calamansi's file as a fallback until you clear them (a Drive copy first, Undo). */
@@ -649,10 +650,10 @@ const OLD_PARTS = ['recipes', 'meals', 'pantry', 'shopping', 'cars'];
 function oldCopy(s) { return OLD_PARTS.reduce((n, k) => n + Object.keys(s[k] || {}).length, 0) + (s.settings?.prices && Object.keys(s.settings.prices).length ? 1 : 0) + (s.settings?.driver ? 1 : 0); }
 function oldCopyButton() {
   const s = S(), n = oldCopy(s); if (!n) return null;
-  return h('button', { class: 'btn', title: 'Recipes, meals, the fridge, the old list and the car now live in Zest and Autolime', onClick: () => {
+  return h('button', { class: 'btn', title: 'Recipes, meals, the fridge, the old list and the car now live in Zest and Vehicular', onClick: () => {
     const { close } = sheet([h('h2', {}, 'Clear the old kitchen and car copy?'),
-      h('p', { class: 'small' }, `Calamansi still holds the copy you moved to Zest and Autolime: ${OLD_PARTS.map(k => [k, Object.keys(s[k] || {}).length]).filter(x => x[1]).map(([k, c]) => `${c} ${k === 'pantry' ? 'fridge items' : k === 'shopping' ? 'list items' : k}`).join(', ') || 'settings'}.`),
-      h('p', { class: 'small muted' }, 'Zest and Autolime are not touched. A copy of Calamansi as it is now goes to Drive first, and you can Undo.'),
+      h('p', { class: 'small' }, `Broom still holds the copy you moved to Zest and Vehicular: ${OLD_PARTS.map(k => [k, Object.keys(s[k] || {}).length]).filter(x => x[1]).map(([k, c]) => `${c} ${k === 'pantry' ? 'fridge items' : k === 'shopping' ? 'list items' : k}`).join(', ') || 'settings'}.`),
+      h('p', { class: 'small muted' }, 'Zest and Vehicular are not touched. A copy of Broom as it is now goes to Drive first, and you can Undo.'),
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn danger grow', onClick: () => { close(); clearOldCopy(); } }, 'Clear it'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep it for now'))]);
   } }, `🧹 Clear the old kitchen & car copy`);
 }
@@ -665,8 +666,8 @@ function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 
 const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('calamansi.')) out.push(k); } } catch {} return out; };
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();
-  const { close } = sheet([h('h2', {}, 'Erase Calamansi on this device?'),
-    h('p', { class: 'small' }, `This removes Calamansi's data from this browser only: chores, supplies, flatmates, bills, settings and the interface choice (${ownKeys().length} saved items).`),
+  const { close } = sheet([h('h2', {}, 'Erase Broom on this device?'),
+    h('p', { class: 'small' }, `This removes Broom's data from this browser only: chores, supplies, flatmates, bills, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }

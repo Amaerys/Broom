@@ -9,7 +9,7 @@
 // later Citrus/Life/Home & Kitchen - Calamansi. Inside it: {state,status}.json · backups/state-YYYY-MM-DD.json.
 // Calamansi only READS other apps' files (mandarin/shifts.json for your shifts, citrus/state.json once for the migration,
 // citrus/plan.json for Plan's blocks);
-// it never writes into another app's folder, and never touches My Apps/Rotas (Mandarin's).
+// it never writes into another app's folder, and never touches My Apps/Rotas (Opus's).
 //
 // What keeps it fast and solid:
 //  - folder ids cached by path and verified once per app session (one request for the deepest folder vouches for the path)
@@ -126,7 +126,7 @@ const SAFE = /^(GET|HEAD|PATCH|PUT|DELETE)$/i;
 /** Authenticated fetch: retries what can be retried, plain-word errors, a 401 asks for a tap. `raw` returns bytes. */
 async function gfetch(url, opts = {}) {
   if (!isSignedIn()) { if (wasSignedIn()) auth.needsSignIn = true; throw new GoogleError(wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Not signed in to Google.', { status: 401, auth: true }); }
-  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; Calamansi syncs when you\'re back.', { network: true, retryable: true });
+  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; Broom syncs when you\'re back.', { network: true, retryable: true });
   const method = opts.method || 'GET';
   let res, msg = '';
   for (let attempt = 0; ; attempt++) {
@@ -152,7 +152,7 @@ async function gfetch(url, opts = {}) {
   if (!msg) { try { msg = (await res.clone().json())?.error?.message || ''; } catch {} }
   if (res.status === 401 || (res.status === 403 && /insufficient|scope/i.test(msg))) { expireToken(); fail('Sign-in expired'); throw new GoogleError('Google needs a tap to reconnect.', { status: res.status, auth: true }); }
   fail(`${res.status} ${msg.trim() || res.statusText}`);
-  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — Calamansi tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
+  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — Broom tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
 }
 function fail(m) { stats.errors++; stats.lastError = m; stats.lastErrorAt = Date.now(); }
 
@@ -183,7 +183,7 @@ function normalizeEvent(e, calendarId) {
 export async function createEvent(calendarId, { title, start, end, description = '', location = '', tag = '', colorId, key = '', reminders = null, recurrence = null, timeZone = '' }) {
   const body = { summary: title, description, location, start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() }, extendedProperties: { private: { calamansi: tag || 'event', ...(key ? { key } : {}) } } };
   if (colorId) body.colorId = colorId;
-  // alarms: minutes before the start, as pop-ups (your phone's Calendar app rings them even when Calamansi is closed)
+  // alarms: minutes before the start, as pop-ups (your phone's Calendar app rings them even when Broom is closed)
   if (Array.isArray(reminders)) body.reminders = { useDefault: false, overrides: reminders.slice(0, 5).map(m => ({ method: 'popup', minutes: Math.max(0, Math.min(40320, +m || 0)) })) };
   if (Array.isArray(recurrence) && recurrence.length) { const tz = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; body.recurrence = recurrence; body.start = { dateTime: start.toISOString(), timeZone: tz }; body.end = { dateTime: end.toISOString(), timeZone: tz }; }
   const j = await gfetch(`${CAL}/calendars/${encodeURIComponent(calendarId)}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -390,7 +390,7 @@ export async function taggedFolders(app) {
 async function tagFolder(id, app) {
   await gfetch(`${DRIVE}/files/${encodeURIComponent(id)}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appProperties: { citrusApp: app } }) });
 }
-/** An app's folder: by tag first (the oldest if there are several), else the old path. Only Calamansi's own folder is ever
+/** An app's folder: by tag first (the oldest if there are several), else the old path. Only Broom's own folder is ever
  *  created (and tagged at once); another app's folder is read where its tag says, never made or tagged here. */
 export function appFolder(root, app, { create = app === APP } = {}) {
   const key = `tag:${app}`, own = app === APP, flight = key + (create ? '+' : '');
@@ -518,8 +518,8 @@ export async function scanDrive(root) {
   const report = { folders: 0, files: 0, twinFolders: [], twinFiles: [], strayRoots: [], tree: [], where: '' };
   const tagged = await taggedFolders(APP);
   let base = tagged[0]?.id || null;
-  if (tagged.length > 1) report.twinFolders.push({ path: 'Calamansi folder (tagged more than once)', fixable: false, tagged: true, items: tagged.map(g => ({ id: g.id, createdTime: g.createdTime })) });
-  report.where = base ? 'Calamansi folder (found by its tag)' : `${root}/hub/${APP}`;
+  if (tagged.length > 1) report.twinFolders.push({ path: 'Broom folder (tagged more than once)', fixable: false, tagged: true, items: tagged.map(g => ({ id: g.id, createdTime: g.createdTime })) });
+  report.where = base ? 'Broom folder (found by its tag)' : `${root}/hub/${APP}`;
   if (!base) base = await ensurePath(P(root).other(APP), { create: false });
   if (!base) return report;
   const walk = async (id, path, depth) => {
@@ -534,7 +534,7 @@ export async function scanDrive(root) {
       if (isDir && depth < 3) for (const g of group) await walk(g.id, [...path, name], depth + 1);
     }
   };
-  await walk(base, ['Calamansi'], 0);
+  await walk(base, ['Broom'], 0);
   return report;
 }
 

@@ -86,6 +86,8 @@ export const doneSince = (s, since, { mineOnly = false } = {}) => Object.values(
   return n + by.filter(x => x[1] === 'me').length + hist.filter(d => !named.has(d)).length; }, 0);
 /** Day the chore is due (never done → today). */
 export const dueDate = (c, now = new Date()) => c.lastDone ? addDays(fromKey(c.lastDone), c.every) : startOfDay(now);
+/** How worn the chore is: 0 just done → 1 due (and more when late). Drawn as the bristle bar on its card. */
+export const wear = (c, now = new Date()) => c.lastDone ? Math.max(0, (startOfDay(now) - fromKey(c.lastDone)) / 864e5 / Math.max(1, c.every)) : 1;
 export const daysLate = (c, now = new Date()) => Math.round((startOfDay(now) - dueDate(c, now)) / 864e5);
 const planned = (c, now) => !!(c.next && c.next.date >= keyOf(now));
 /** Most urgent first: overdue (latest first), then planned (soonest first), then by due date — a title sort put bed sheets above overdue laundry. */

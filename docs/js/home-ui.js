@@ -6,7 +6,7 @@ import * as CAL from './chores-cal.js';
 import * as HO from './house.js';
 import * as OT from './others.js';
 
-let ctx = null, seg = 'chores';
+let ctx = null, seg = 'chores', swept = null;   // swept: the chore just ticked, so its card plays the sweep once
 export function initHome(c) { ctx = c; }
 const SEGS = [['chores', 'Chores'], ['supplies', 'Supplies'], ['flat', 'The flat']];
 /** Deep links: ?do=supplies, ?do=flat. */
@@ -49,7 +49,8 @@ async function done(c, who = null) {
   const prev = S().chores?.[c.id]; if (!prev) return;
   const now = new Date(), ahead = prev.next && fromKey(prev.next.date).getTime() + prev.next.start * 6e4 > +now;
   const today = keyOf(now), by = who || C.whoseTurn(prev);
-  ctx.update(s => C.markDone(s, c.id, today, by)); ctx.render(); if (by === 'me') ctx.cheer?.();
+  swept = { id: c.id, at: Date.now() };
+  ctx.update(s => C.markDone(s, c.id, today, by)); ctx.render(); if (by === 'me') ctx.cheer?.(document.querySelector(`[data-chore="${c.id}"]`));
   const gone = ahead ? await CAL.remove(prev.next) : '';
   const after = C.shared(prev) ? ` · next: ${HO.nameOf(S(), C.whoseTurn(S().chores[c.id])).replace(/^You$/, 'you')}` : '';
   actionToast(`${c.title} done${by !== 'me' ? ` by ${HO.nameOf(S(), by)}` : ''}${after}${gone ? ` · ${sayRemoved(gone).replace('Old time', 'plan')}` : ''}`, [
@@ -78,7 +79,7 @@ function planSheet(c) {
     slots.length ? h('div', { class: 'list ch-slots' }, slots.map(x => h('button', { class: `item clickable${x.unknown ? ' unknown' : ''}`, onClick: () => pick(x) },
       h('div', { class: 'grow' }, h('div', { class: 'name' }, `${dayLabel(x.date, now)} · ${fmtMin(x.start)}–${fmtMin(x.end)}`), h('div', { class: 'meta' }, slotMeta(c, x))), h('span', { class: 'chip sel' }, own ? 'Move' : 'Plan'))))
       : h('div', { class: 'card empty' }, `No free ${fmtDur(c.mins)} stretch in the next 10 days around your shifts and calendar. Pick a time yourself below.`),
-    gapMonths.length ? h('div', { class: 'tiny dim ch-gap' }, `No rota for ${gapMonths.join(' / ')} yet: those days are guessed as daytime. Mandarin shares your shifts once that month's rota is in.`) : null,
+    gapMonths.length ? h('div', { class: 'tiny dim ch-gap' }, `No rota for ${gapMonths.join(' / ')} yet: those days are guessed as daytime. Opus shares your shifts once that month's rota is in.`) : null,
     h('details', { class: 'ch-own', open: slots.length ? null : '' }, h('summary', {}, 'Pick a time myself'),
       h('div', { class: 'grid2' }, field('Day', d), field('Start', t)), err,
       h('button', { class: 'btn primary', onClick: async () => {
@@ -116,12 +117,17 @@ export function editSheet(c) {
 const askLast = (c) => h('div', { class: 'ch-ask' }, h('span', { class: 'tiny dim' }, 'Last done?'),
   [['today', 'Today'], ['few', 'A few days ago'], ['week', 'A week+ ago']].map(([k, l]) => h('button', { class: 'chip', onClick: () => { ctx.update(s => C.updateChore(s, c.id, { lastDone: C.lastDoneFrom(k, c) })); ctx.render(); } }, l)));
 
+/** The card of a chore ticked in the last 2 s plays the sweep (once; the next render after that is plain). */
+const justSwept = (c) => swept && swept.id === c.id && Date.now() - swept.at < 2000;
 /** Someone else's turn: say whose, let them tick it ("Faisal did it"), or you did it instead. */
 function lastBy(c) { const l = (c.doneBy || []).slice(-1)[0]; return l ? ` · last by ${HO.nameOf(S(), l[1]).replace(/^You$/, 'you')}` : ''; }
 const card = (c) => { const st = status(c), sh = C.shared(c), mine = C.myTurn(c), who = C.whoseTurn(c);
-  return h('div', { class: `card chore st-${st.cls}${sh ? ' ho-shared' : ''}${sh && !mine ? ' ho-theirs' : ''}` },
+  const w = C.wear(c), late = st.cls === 'late';
+  return h('div', { class: `card chore st-${st.cls}${sh ? ' ho-shared' : ''}${sh && !mine ? ' ho-theirs' : ''}${justSwept(c) ? ' just-swept' : ''}`, 'data-chore': c.id },
+    justSwept(c) ? h('span', { class: 'bm-sweep', 'aria-hidden': 'true' }) : null,
     h('div', { class: 'row' }, h('div', { class: 'ch-ic' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, `every ${plural(c.every, 'day')} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone))}` : ''}${sh ? lastBy(c) : ''}`)), h('button', { class: 'btn sm ghost', 'aria-label': `Edit ${c.title}`, onClick: () => editSheet(c) }, '⋯')),
     h('div', { class: 'row ho-strow' }, h('div', { class: `ch-status ${st.cls} grow` }, st.text), sh ? h('span', { class: `ho-turn${mine ? ' me' : ''}` }, HO.turnText(S(), c)) : null),
+    c.lastDone ? h('div', { class: `bm-due${late ? ' late' : w >= .8 ? ' soon' : ''}`, role: 'img', 'aria-label': `${Math.min(100, Math.round(w * 100))}% of the way to due` }, h('i', { style: { width: `${Math.min(100, Math.max(4, Math.round(w * 100)))}%` } })) : null,
     !c.lastDone ? askLast(c) : null,
     sh && !mine
       ? h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => done(c, 'me') }, 'I did it'), h('button', { class: 'btn primary grow', onClick: () => done(c, who) }, `${HO.nameOf(S(), who)} did it ✓`))
@@ -139,6 +145,7 @@ function choresView() {
   const sum = list.length ? [late ? `${late} overdue` : '', dueNow ? `${dueNow} due today` : '', plan ? `${plan} planned` : ''].filter(Boolean).join(' · ') || 'all on track' : '';
   const out = [h('div', { class: 'small muted ch-lead' }, 'Chores fitted around your shifts: days off first, short ones after work, never right before a night.', sum ? h('b', { class: 'ch-sum' }, ` ${sum}`) : null)];
   const mine = list.filter(c => C.myTurn(c)), theirs = list.filter(c => !C.myTurn(c));
+  if (!list.length) out.push(sweptFloor('Nothing to sweep yet', 'Pick a few chores below and Broom fits them around your shifts.'));
   out.push(h('div', { class: 'ch-grid' }, ...mine.map(card)));
   if (theirs.length) out.push(h('div', { class: 'ho-sub' }, 'Flatmates’ turns'), h('div', { class: 'ch-grid' }, ...theirs.map(card)));
   const rest = C.PRESETS.filter(p => !have.has(p.title.toLowerCase()));
@@ -147,11 +154,17 @@ function choresView() {
 }
 
 /** Today: only what is due soon, with one tap to a time. */
+/** The swept floor: Broom's empty state (a makansa leaning on a clean floor, the dust swept into a little pile, sparkles). */
+export function sweptFloor(title, sub) {
+  const svg = `<svg viewBox="0 0 240 90" aria-hidden="true" class="bm-floor-art"><path class="fl" d="M8 78 H232"/><path class="sw" d="M30 74 Q90 62 150 74"/><g class="pile"><circle cx="176" cy="74" r="3"/><circle cx="183" cy="75" r="2.2"/><circle cx="170" cy="76" r="1.8"/><circle cx="189" cy="76.5" r="1.4"/></g><g transform="translate(120 44) rotate(-22) scale(.62)"><path class="fan" d="M-8 -3 L8 -3 Q21 16 30 40 L26 47 L21 41 L16 49 L11 42 L5 50 L0 43 L-5 50 L-11 42 L-16 49 L-21 41 L-26 47 L-30 40 Q-21 16 -8 -3 Z"/><path class="strand" d="M-5 -1 Q-12 20 -22 45 M-2 -1 Q-5 22 -8 47 M2 -1 Q5 22 8 47 M5 -1 Q12 20 22 45"/><path class="stem" d="M-6 -36 L6 -36 L7 -3 L-7 -3 Z"/><rect class="band" x="-9" y="-30" width="18" height="6" rx="2.5"/><rect class="band" x="-9" y="-19" width="18" height="6" rx="2.5"/><rect class="band" x="-9.5" y="-9" width="19" height="6" rx="2.5"/><path class="tuft" d="M-6 -36 Q-9 -45 -4 -49 Q-1 -43 0 -39 Q1 -44 5 -49 Q9 -44 6 -36 Z"/></g><path class="spark" d="M200 22 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 Z"/><path class="spark sm" d="M216 44 l1.8 -4.6 l1.8 4.6 l4.6 1.8 l-4.6 1.8 l-1.8 4.6 l-1.8 -4.6 l-4.6 -1.8 Z"/></svg>`;
+  const art = h('div', { class: 'bm-floor-wrap' }); art.innerHTML = svg;
+  return h('div', { class: 'card bm-floor' }, art, h('div', { class: 'bm-floor-t' }, title), sub ? h('div', { class: 'small muted' }, sub) : null);
+}
 export function todayCard() {
   const due = C.dueSoon(S()); if (!due.length) return null;
   const late = due.filter(x => x.c.lastDone && x.late > 0).length;
   return h('div', { class: `card chores-today${late ? ' has-late' : ''}` }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Home', late ? h('span', { class: 'ch-badge' }, `${late} overdue`) : null), h('button', { class: 'btn sm ghost', onClick: () => { ctx.go('home'); } }, due.length > 3 ? `All ${due.length}` : 'All chores')),
-    due.slice(0, 3).map(({ c }) => { const st = status(c); return h('div', { class: 'row ch-line' }, h('span', { class: 'ch-ic sm' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: `ch-status ${st.cls}` }, st.text)), h('button', { class: 'btn sm', onClick: () => planSheet(c) }, c.next ? 'Move' : 'Plan'), h('button', { class: 'btn sm primary', 'aria-label': `${c.title} done`, onClick: () => done(c) }, '✓')); }));
+    due.slice(0, 3).map(({ c }) => { const st = status(c); return h('div', { class: 'row ch-line', 'data-chore': c.id }, h('span', { class: 'ch-ic sm' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: `ch-status ${st.cls}` }, st.text)), h('button', { class: 'btn sm', onClick: () => planSheet(c) }, c.next ? 'Move' : 'Plan'), h('button', { class: 'btn sm primary', 'aria-label': `${c.title} done`, onClick: () => done(c) }, '✓')); }));
 }
 /** Open the planner for a chore (deep links, search). */
 export const planFor = (id) => { const c = S().chores?.[id]; if (c) planSheet(c); };
@@ -175,8 +188,15 @@ function supplyRow(x, now) {
   return h('div', { class: `ho-sup lv-${x.level}${hint ? ' hint' : ''}` },
     h('button', { class: 'ho-sic', 'aria-label': `Edit ${x.name}`, onClick: () => supplySheet(x) }, x.icon),
     h('div', { class: 'grow ho-smain' }, h('div', { class: 'name' }, x.name), h('div', { class: 'tiny dim' }, hint ? `Probably running low — ${meta}` : meta)),
-    h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => h('button', { class: x.level === lv ? 'on' : '', 'aria-pressed': String(x.level === lv), title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }, lv === 'ok' ? '✓' : lv === 'low' ? '½' : '✕'))));
+    h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => { const b = h('button', { class: `${x.level === lv ? 'on' : ''} lv-${lv}`, 'aria-pressed': String(x.level === lv), 'aria-label': l, title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }); b.innerHTML = HEAD[lv]; return b; })));
 }
+/** The level buttons are broom heads wearing down: full bristles (got it), worn to half (running low), a bare stick (out). */
+const STICK = '<path d="M12 2 V11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="8.6" y="9.4" width="6.8" height="2.6" rx="1.2" fill="currentColor"/>';
+const HEAD = {
+  ok: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M9 12 L15 12 L19 22 L5 22 Z" fill="currentColor"/><path d="M10 13 L8 21 M12 13 V21.5 M14 13 L16 21" stroke="var(--card)" stroke-width=".8" opacity=".6"/></svg>`,
+  low: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M9 12 L15 12 L16.6 17 L7.4 17 Z" fill="currentColor"/><path d="M10 13 L9 16.5 M12 13 V16.8 M14 13 L15 16.5" stroke="var(--card)" stroke-width=".8" opacity=".6"/></svg>`,
+  out: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M10 13.5 L9 15 M12 13.5 V15.4 M14 13.5 L15 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+};
 function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()))); ctx.render();
   toast(`${x.name} stocked`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
 function suppliesView() {

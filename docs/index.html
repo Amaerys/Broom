@@ -3,25 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbfaf3">
+<meta name="theme-color" content="#fff3e6">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Calamansi</title>
-<meta name="description" content="Calamansi: home and daily life around your shifts. Chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Food lives in Zest, the car in Autolime.">
+<title>Broom</title>
+<meta name="description" content="Broom: home and daily life around your shifts. Chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Food lives in Zest, the car in Autolime.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icons/icon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
-<script>/* interface before first paint (per device) */try{var u=JSON.parse(localStorage.getItem("calamansi.ui")||"{}")||{},st=JSON.parse(localStorage.getItem("calamansi.state.v1")||"{}")||{},ui=u.ui||"paper",r=document.documentElement;r.dataset.ui=ui;r.dataset.size=u.size||"normal";var lk=((st.settings||{}).custom||{}).look||{};r.dataset.accent=lk.accent||"calamansi";r.dataset.shape=lk.shape||"bubbly";r.dataset.density=lk.density||"comfy";r.dataset.fun=lk.fun===false?"off":"on";r.dataset.theme=ui==="paper"?"light":"dark";var m=document.querySelector("meta[name=theme-color]");if(m)m.content=ui==="paper"?"#F3F4F9":ui==="arcade"?"#12141F":"#0e0f13";}catch(e){}</script>
+<script>/* interface before first paint (per device) */try{var u=JSON.parse(localStorage.getItem("calamansi.ui")||"{}")||{},st=JSON.parse(localStorage.getItem("calamansi.state.v1")||"{}")||{},ui=u.ui||"paper",r=document.documentElement;r.dataset.ui=ui;r.dataset.size=u.size||"normal";var lk=((st.settings||{}).custom||{}).look||{};r.dataset.accent=lk.accent||"calamansi";r.dataset.shape=lk.shape||"bubbly";r.dataset.density=lk.density||"comfy";r.dataset.fun=lk.fun===false?"off":"on";r.dataset.theme=ui==="paper"?"light":"dark";var m=document.querySelector("meta[name=theme-color]");if(m)m.content=ui==="paper"?"#fff3e6":ui==="arcade"?"#1c0f0a":"#1a0f0b";}catch(e){}</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="rind" cx="16" cy="16" r="14.5"/><circle class="flesh" cx="16" cy="16" r="11.5"/><path class="seg" d="M16 16L25.96 21.75A11.5 11.5 0 0 1 16 27.5Z"/><g class="pith"><path d="M16 16V4.5M16 16L25.96 10.25M16 16L25.96 21.75M16 16V27.5M16 16L6.04 21.75M16 16L6.04 10.25"/></g><circle class="core" cx="16" cy="16" r="1.8"/></svg>Calamansi</div>
+  <div class="brand"><svg class="mark broom" viewBox="-36 -52 80 104" aria-hidden="true"><g class="sweep"><path class="fan" d="M-8 -3 L8 -3 Q21 16 30 40 L26 47 L21 41 L16 49 L11 42 L5 50 L0 43 L-5 50 L-11 42 L-16 49 L-21 41 L-26 47 L-30 40 Q-21 16 -8 -3 Z"/><path class="strand" d="M-5 -1 Q-12 20 -22 45 M-2 -1 Q-5 22 -8 47 M2 -1 Q5 22 8 47 M5 -1 Q12 20 22 45"/><path class="stem" d="M-6 -36 L6 -36 L7 -3 L-7 -3 Z"/><rect class="band" x="-9" y="-30" width="18" height="6" rx="2.5"/><rect class="band" x="-9" y="-19" width="18" height="6" rx="2.5"/><rect class="band" x="-9.5" y="-9" width="19" height="6" rx="2.5"/><path class="tuft" d="M-6 -36 Q-9 -45 -4 -49 Q-1 -43 0 -39 Q1 -44 5 -49 Q9 -44 6 -36 Z"/></g><path class="spark" d="M36 -38 L38.6 -30.6 L46 -28 L38.6 -25.4 L36 -18 L33.4 -25.4 L26 -28 L33.4 -30.6 Z"/></svg>Broom</div>
   <span class="page-title" id="pageTitle" aria-hidden="true"></span>
   <span class="sync" id="syncDot" title="Google sync"></span>
   <span class="small muted" id="syncText"></span>

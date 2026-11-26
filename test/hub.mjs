@@ -56,7 +56,7 @@ console.log('food and the car come from Zest and Autolime');
 await A.p.click('nav.tabs button[data-view=today]'); await sleep(300);
 const td = await A.p.locator('#view-today').innerText();
 check(/Food · Zest/i.test(td) && /Dinner: Test salmon/.test(td) && /2 on the list/.test(td) && /protein 35 \/ 140 g/.test(td), 'Today shows Zest’s meals, list and protein');
-check(/Test Camry · Autolime/i.test(td) && /Service 05\/12\/2026/.test(td) && /Test loop/.test(td), 'Today shows Autolime’s car, service day and trip');
+check(/Test Camry · Vehicular/i.test(td) && /Service 05\/12\/2026/.test(td) && /Test loop/.test(td), 'Today shows Autolime’s car, service day and trip');
 check(await A.p.locator('nav.tabs button[data-view=kitchen], nav.tabs button[data-view=car], nav.tabs button[data-view=shop]').count() === 0, 'no Kitchen, Shop or Car tabs');
 await A.p.click('nav.tabs button[data-view=home]'); await sleep(200);
 await A.p.click('#view-home .seg button:has-text("Supplies")'); await sleep(200);

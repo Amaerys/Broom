@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Calamansi",
-  "short_name": "Calamansi",
-  "description": "Home and daily life around your shifts: chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. The home app of the citrus family; food is in Zest, the car in Autolime.",
+  "name": "Broom",
+  "short_name": "Broom",
+  "description": "Home and daily life around your shifts: chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Broom, the home app of the citrus family; food is in Zest, the car in Autolime.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -17,8 +17,8 @@
     "lifestyle",
     "productivity"
   ],
-  "background_color": "#0f1712",
-  "theme_color": "#0f1712",
+  "background_color": "#fff3e6",
+  "theme_color": "#e2714f",
   "shortcuts": [
     {
       "name": "New chore",

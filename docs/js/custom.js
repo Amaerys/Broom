@@ -1,8 +1,8 @@
 // Your choices for how Calamansi looks and behaves — synced with your state (settings.custom), unlike the per-device interface.
 // Pure: defaults, sanitising and small getters. Settings › Customise edits it.
 export const TABS = [['today', 'Today'], ['home', 'Home'], ['life', 'Bills']];
-export const SECTIONS = [['day', 'Your day'], ['chores', 'Chores'], ['supplies', 'Supplies to buy'], ['bills', 'Bills'], ['food', 'Food (from Zest)'], ['car', 'The car (from Autolime)'], ['actions', 'Quick actions']];
-export const ACCENTS = [['calamansi', 'Calamansi', '#9fd94a'], ['leaf', 'Leaf', '#4cc27a'], ['pulp', 'Pulp', '#f6b93b'], ['mint', 'Mint', '#4fd6b0'], ['clementine', 'Clementine', '#ff6a3d'], ['sky', 'Sky', '#4fb4ff']];
+export const SECTIONS = [['day', 'Your day'], ['chores', 'Chores'], ['supplies', 'Supplies to buy'], ['bills', 'Bills'], ['food', 'Food (from Zest)'], ['car', 'The car (from Vehicular)'], ['actions', 'Quick actions']];
+export const ACCENTS = [['calamansi', 'Terracotta', '#e2714f'], ['leaf', 'Leaf', '#4cc27a'], ['pulp', 'Pulp', '#f6b93b'], ['mint', 'Mint', '#4fd6b0'], ['clementine', 'Clementine', '#ff6a3d'], ['sky', 'Sky', '#4fb4ff']];
 export const DEFAULTS = {
   start: 'today',
   tabs: { hidden: [], order: TABS.map(t => t[0]) },

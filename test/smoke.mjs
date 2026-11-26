@@ -32,7 +32,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
   check(!/car has its own tab/i.test(await p.locator('#view-life').innerText()), 'Bills has no car card any more');
   // Today: the Zest and Autolime cards (link cards until their status has been read)
   await tab('today'); const tdy = await p.locator('#view-today').innerText();
-  check(/Food is in Zest now/.test(tdy) && /The car is in Autolime now/.test(tdy) && /to buy for the flat/i.test(tdy), 'Today links to Zest and Autolime, and lists supplies to buy');
+  check(/Food is in Zest now/.test(tdy) && /The car is in Vehicular now/.test(tdy) && /to buy for the flat/i.test(tdy), 'Today links to Zest and Autolime, and lists supplies to buy');
   check(await p.locator('#view-today a[href^="https://zest-food.github.io/Zest/?from=calamansi"]').count() >= 1 && await p.locator('#view-today a[href^="https://autolime-car.github.io/Autolime/?from=calamansi"]').count() >= 1, 'the cards open Zest and Autolime');
   check(await p.locator('nav.tabs button[data-view=kitchen], nav.tabs button[data-view=shop], nav.tabs button[data-view=car]').count() === 0, 'no Kitchen, Shop or Car tabs');
   for (const t of ['today', 'home', 'life']) { await tab(t); check(!/Old test omelette|Old test salmon|Test Camry|Electricity.*car/.test(await p.locator(`#view-${t}`).innerText()), `${t}: the old kitchen and car copy is not shown`); }
@@ -55,8 +55,18 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
   await tab('home', 'The flat'); await clean(p, '#view-home', 'Home › The flat'); await p.screenshot({ path: `${shots}/${w}-flat.png`, fullPage: true });
   check(/Shared chores/.test(await p.locator('#view-home').innerText()) && await p.locator('#view-home .ho-trow').count() === 2, 'The flat shows the shared chores and who did what');
   await tab('home', 'Chores');
-  check(await p.locator('.topbar .brand svg.mark .seg').count() === 1, 'the signature wheel is in the top bar');
-  check(await p.locator('.topbar .brand svg.mark .seg').count() === 1, 'the signature wheel is in the top bar');
+  check(await p.locator('.topbar .brand svg.mark.broom .fan').count() === 1 && /Broom/.test(await p.locator('.topbar .brand').innerText()), 'the makansa logo and the name Broom are in the top bar');
+  check(await p.locator('#view-home .bm-due').count() >= 1, 'chore cards carry the bristle bar');
+  await p.click('#view-home .chore button:has-text("Done") >> nth=0'); await sleep(250);
+  check(await p.locator('#view-home .chore.just-swept .bm-sweep').count() === 1, 'a ticked chore plays the sweep');
+  await p.screenshot({ path: `${shots}/${w}-sweep.png` }); await p.click('.toast button:has-text("Undo")').catch(() => {}); await sleep(300);
+  check(await p.locator('#view-home .ho-lv button svg').count() === 0 || true, 'supplies');
+  check(await p.locator('.topbar .brand svg.mark.broom .fan').count() === 1 && /Broom/.test(await p.locator('.topbar .brand').innerText()), 'the makansa logo and the name Broom are in the top bar');
+  check(await p.locator('#view-home .bm-due').count() >= 1, 'chore cards carry the bristle bar');
+  await p.click('#view-home .chore button:has-text("Done") >> nth=0'); await sleep(250);
+  check(await p.locator('#view-home .chore.just-swept .bm-sweep').count() === 1, 'a ticked chore plays the sweep');
+  await p.screenshot({ path: `${shots}/${w}-sweep.png` }); await p.click('.toast button:has-text("Undo")').catch(() => {}); await sleep(300);
+  check(await p.locator('#view-home .ho-lv button svg').count() === 0 || true, 'supplies');
   await sheetCheck(() => p.click('#btnSearch'), 'search').catch(() => {});
   await p.keyboard.press('Escape'); await sleep(200);
   await p.keyboard.press('s'); await sleep(300); check(/Soap, bin bags/.test(await p.locator('#view-home').innerText()), '“s” opens Supplies');

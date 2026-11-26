@@ -14,9 +14,9 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
  * ok is false (and state null) only when nothing usable is in it; otherwise bad records are dropped and listed.
  */
 export function checkBackup(json) {
-  if (!isObj(json)) return { ok: false, error: 'This is not a Calamansi backup (no data in it).', state: null, dropped: [], summary: null };
-  if (json.app && json.app !== 'calamansi') return { ok: false, error: `This is a backup of ${String(json.app).slice(0, 20)}, not Calamansi. To bring your chores over from Citrus, use Settings › Bring chores over from Citrus.`, state: null, dropped: [], summary: null };
-  if (!MAPS.slice(0, 7).some(k => isObj(json[k]))) return { ok: false, error: 'This is not a Calamansi backup: it has no chores, recipes, meals or bills.', state: null, dropped: [], summary: null };
+  if (!isObj(json)) return { ok: false, error: 'This is not a Broom backup (no data in it).', state: null, dropped: [], summary: null };
+  if (json.app && json.app !== 'calamansi') return { ok: false, error: `This is a backup of ${String(json.app).slice(0, 20)}, not Broom. To bring your chores over from Citrus, use Settings › Bring chores over from Citrus.`, state: null, dropped: [], summary: null };
+  if (!MAPS.slice(0, 7).some(k => isObj(json[k]))) return { ok: false, error: 'This is not a Broom backup: it has no chores, recipes, meals or bills.', state: null, dropped: [], summary: null };
   const s = JSON.parse(JSON.stringify(json)), dropped = [];
   for (const k of MAPS) {
     if (!(k in s)) continue;
@@ -28,7 +28,7 @@ export function checkBackup(json) {
   if ('outbox' in s && !Array.isArray(s.outbox)) delete s.outbox;
   // only what Calamansi owns comes in: rotas, tasks, notes and the rest stay with their own app
   const foreign = Object.keys(s).filter(k => !OWN.has(k)); for (const k of foreign) delete s[k];
-  if (foreign.length) dropped.push(`not Calamansi's: ${foreign.slice(0, 6).join(', ')}${foreign.length > 6 ? '…' : ''}`);
+  if (foreign.length) dropped.push(`not Broom's: ${foreign.slice(0, 6).join(', ')}${foreign.length > 6 ? '…' : ''}`);
   for (const k of ['settings', 'google']) if (k in s && !isObj(s[k])) { delete s[k]; dropped.push(`${k} (unreadable)`); }
   const n = (k) => isObj(s[k]) ? Object.keys(s[k]).length : 0;
   const counts = { chores: n('chores'), recipes: n('recipes'), meals: n('meals'), 'fridge items': n('pantry'), 'shopping items': n('shopping'), bills: n('bills'), cars: n('cars') };

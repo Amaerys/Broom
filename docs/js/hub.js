@@ -1,5 +1,5 @@
 // What Calamansi tells the other apps (pure, no DOM): status.json in its tagged folder (HUB.md contract v2) — home only since 2.0
-// (food is Zest's, the car Autolime's): the one-line summary, next, metrics, what is waiting on you, bills as dated tasks, deep links,
+// (food is Zest's, the car Vehicular's): the one-line summary, next, metrics, what is waiting on you, bills as dated tasks, deep links,
 // and extra { chores, supplies, bills }. Never amounts of money beyond the bill line you typed, never notes, never flatmates' names.
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';
 import * as C from './chores.js';
@@ -9,7 +9,7 @@ import * as D from './day.js';
 import * as R from './roster.js';
 import * as HO from './house.js';
 
-export const SITE_URL = 'https://calamansi-food.github.io/Calamansi/';
+export const SITE_URL = 'https://calamansi-food.github.io/Broom/';
 export const CONTRACT = 2;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -54,14 +54,14 @@ export function buildStatus(s, now = new Date()) {
   const next = nextChore ? { title: `${nextChore.icon} ${nextChore.title}`, minutes: nextChore.mins } : null;
   const base = SITE_URL;
   const actions = [
-    { id: 'today', label: 'Today at home', url: `${base}#today`, icon: '🍋' },
+    { id: 'today', label: 'Today at home', url: `${base}#today`, icon: '🧹' },
     { id: 'chores', label: 'Chores', url: `${base}?do=chores`, icon: '🧹', minutes: 2 },
     { id: 'supplies', label: 'Household supplies', url: `${base}?do=supplies`, icon: '🧴', minutes: 1 },
     { id: 'flat', label: 'The flat', url: `${base}?do=flat`, icon: '🏠', minutes: 2 },
     { id: 'bills', label: 'Bills', url: `${base}?do=bills`, icon: '🧾', minutes: 2 },
   ];
   return {
-    app: 'calamansi', title: 'Calamansi', icon: '🍋', color: '#9fd94a', url: base, contract: CONTRACT,
+    app: 'calamansi', title: 'Broom', icon: '🧹', color: '#e2714f', url: base, contract: CONTRACT,
     updatedAt: now.toISOString(),
     drive: { byTag: true },   // finds its folders by tag (claude/drive-layout.md): Citrus may move them into Citrus/…
     summary: bits.join(' · ').slice(0, 140),

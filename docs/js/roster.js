@@ -73,7 +73,7 @@ const OFF = /^(OFF|OFF REQUEST|O)$/i;
 /** The kind of a code: work | off | leave | other (training, pulled out…). Empty is off. */
 export function kindOf(code) {
   const c = String(code || '').trim(); if (!c) return 'off';
-  if (['work', 'off', 'leave', 'other'].includes(c)) return c;   // Mandarin sends only the kind when the cell was free text
+  if (['work', 'off', 'leave', 'other'].includes(c)) return c;   // Opus sends only the kind when the cell was free text
   if (LEAVE.test(c)) return 'leave'; if (OTHER.test(c)) return 'other'; if (OFF.test(c)) return 'off';
   return 'work';
 }

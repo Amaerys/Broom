@@ -1426,3 +1426,117 @@ a.card.td-app:not(:has(.row)) { display: flex; align-items: center; gap: 12px; }
 .td-app .td-line { overflow-wrap: anywhere; }
 a.card.td-app:hover { border-color: var(--sig); }
 :root[data-ui="arcade"] .td-app .td-app-ic { border-radius: 4px; }
+
+
+/* ════════════════════════════════════════ Broom 2.1 (26/11/2026): the app is renamed Broom and dressed as one.
+   Logo: the palm makansa (owner's pick: take A "Refined upright" + C's sparkles; the dark twin like D). Own signature colour,
+   terracotta #e2714f (deep #7a3a22, soft #f0a07f, cream #fff3e6, cocoa #2b1710), instead of the family orange — the owner's
+   own exception, like Vehicular's gold and MyLibrary's green. The four marks become broom marks: the peel is a sweep stroke
+   with dust specks, the corner fold a bristle tuft, the pip a sparkle, and the logo sweeps side to side while syncing.
+   Internal ids stay "calamansi" (tag, storage keys, status app id, repo, URL). */
+:root { --sig: #e2714f; --sig-deep: #7a3a22; --sig-pale: #f0a07f; --sig-app: #e2714f; --bm-cream: #fff3e6; --bm-cocoa: #2b1710; }
+:root[data-theme="dark"] { --sig: #ee8b5e; --sig-pale: #f0a07f; }
+/* Paper = cream and terracotta */
+:root[data-ui="paper"] {
+  --ink: #fff6ec; --bg: #fff6ec; --bg2: #ffffff; --card: rgba(255, 255, 255, .9); --card2: #fbeadb; --line: rgba(122, 58, 34, .10); --line2: rgba(122, 58, 34, .2);
+  --text: #2b1710; --muted: #6f4c3c; --dim: #7a5646;
+  --orange: #c95a3a; --orange2: #a8461f; --orange-soft: rgba(226, 113, 79, .14);
+  --shadow: 0 1px 2px rgba(122, 58, 34, .06), 0 14px 34px -18px rgba(122, 58, 34, .32);
+  --mesh: radial-gradient(40vmax 34vmax at 6% -4%, rgba(240, 160, 127, .42), transparent 70%), radial-gradient(36vmax 30vmax at 104% 8%, rgba(255, 214, 190, .55), transparent 70%), radial-gradient(40vmax 34vmax at 96% 104%, rgba(226, 113, 79, .20), transparent 70%), radial-gradient(30vmax 28vmax at -6% 96%, rgba(255, 228, 204, .6), transparent 70%);
+}
+/* Clean = the night tile: cocoa and glowing terracotta */
+:root[data-ui="clean"] {
+  --ink: #1a0f0b; --bg: #1a0f0b; --bg2: #22140e; --card: rgba(43, 23, 16, .9); --card2: #3a2219; --line: rgba(255, 230, 210, .08); --line2: rgba(255, 230, 210, .16);
+  --text: #fff3e6; --muted: #dcc3b2; --dim: #bca08e;
+  --orange: #ee8b5e; --orange2: #f6b394; --orange-soft: rgba(238, 139, 94, .15);
+  --shadow: 0 1px 0 rgba(255, 230, 210, .04) inset, 0 18px 40px -22px rgba(0, 0, 0, .85);
+  --mesh: radial-gradient(42vmax 34vmax at 4% -6%, rgba(226, 113, 79, .22), transparent 70%), radial-gradient(36vmax 30vmax at 104% 6%, rgba(240, 160, 127, .12), transparent 70%), radial-gradient(42vmax 36vmax at 96% 106%, rgba(122, 58, 34, .35), transparent 70%);
+}
+:root[data-ui="arcade"] { --bg: #1c0f0a; --ink: #150b07; --bg2: #22140e; --card: #2b1710; --card2: #3a2219; --line: #5a3526; --line2: #7a4a35; --orange: #e2714f; --orange2: #f0a07f; }
+/* the accent called "calamansi" (the stored id) is terracotta now, and so is every tab */
+:root[data-accent="calamansi"]:not([data-ui="paper"]) { --orange: #ee8b5e; --orange2: #f6b394; --orange-soft: rgba(238, 139, 94, .15); }
+:root[data-accent="calamansi"][data-ui="paper"] { --orange: #c95a3a; --orange2: #a8461f; }
+:root:not([data-ui="arcade"]) { --sun: #f0a07f; --sec: #e2714f; --sec2: #b9502f; --grad: linear-gradient(135deg, #f0a07f 0%, #e2714f 55%, #c95a3a 100%); }
+:root[data-view="home"]:not([data-ui="arcade"]) { --sec: #d9653a; --sec2: #a8461f; }
+:root[data-view="life"]:not([data-ui="arcade"]) { --sec: #c9873f; --sec2: #8f5a22; }
+:root[data-ui="clean"] { --sec: #ee8b5e; --sec2: #f6b394; }
+:root[data-ui="clean"][data-view="home"] { --sec: #f0946a; } :root[data-ui="clean"][data-view="life"] { --sec: #e3a866; --sec2: #f0c690; }
+:root:not([data-ui="arcade"]) .td-head h1 { background-image: linear-gradient(100deg, var(--text) 25%, var(--sec2) 75%, var(--sig-pale) 115%); }
+:root[data-ui="paper"] .btn.primary { color: #fff; } :root[data-ui="clean"] .btn.primary { color: #2b1710; }
+:root[data-ui="paper"] .btn.primary { box-shadow: 0 8px 20px -10px rgba(168, 70, 31, .8); }
+
+/* 1 · the makansa logo, sweeping side to side while Broom syncs (the sparkle twinkles) */
+.topbar .brand .mark.broom { width: 24px; height: 30px; overflow: visible; }
+.mark.broom .sweep { transform-box: view-box; transform-origin: 0 -36px; }
+.mark.broom .fan { fill: #e2714f; } .mark.broom .strand { stroke: #b9502f; stroke-width: 1.6; fill: none; } .mark.broom .stem { fill: #c95a3a; }
+.mark.broom .band, .mark.broom .tuft { fill: #7a3a22; } .mark.broom .spark { fill: #e2714f; transform-box: fill-box; transform-origin: center; }
+:root[data-theme="dark"] .mark.broom .fan { fill: #ee8b5e; } :root[data-theme="dark"] .mark.broom .band, :root[data-theme="dark"] .mark.broom .tuft { fill: #f0a07f; } :root[data-theme="dark"] .mark.broom .spark { fill: #ffd2bd; }
+.topbar:has(.sync.busy) .brand .mark.broom { animation: none; }
+.topbar:has(.sync.busy) .brand .mark.broom .sweep { animation: bm-sway 1.1s ease-in-out infinite; }
+.topbar:has(.sync.busy) .brand .mark.broom .spark { animation: bm-twinkle 1.1s ease-in-out infinite; }
+@keyframes bm-sway { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-14deg); } }
+@keyframes bm-twinkle { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .topbar:has(.sync.busy) .brand .mark.broom .sweep, .topbar:has(.sync.busy) .brand .mark.broom .spark { animation: none; } }
+@media (min-width: 900px) {
+  nav.tabs::before { content: "Broom"; padding-left: 30px; line-height: 30px; background: no-repeat left center / 22px 28px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -52 80 104'%3E%3Cpath d='M-8 -3 L8 -3 Q21 16 30 40 L26 47 L21 41 L16 49 L11 42 L5 50 L0 43 L-5 50 L-11 42 L-16 49 L-21 41 L-26 47 L-30 40 Q-21 16 -8 -3 Z' fill='%23e2714f'/%3E%3Cpath d='M-5 -1 Q-12 20 -22 45 M-2 -1 Q-5 22 -8 47 M2 -1 Q5 22 8 47 M5 -1 Q12 20 22 45' stroke='%23b9502f' stroke-width='1.6' fill='none'/%3E%3Cpath d='M-6 -36 L6 -36 L7 -3 L-7 -3 Z' fill='%23c95a3a'/%3E%3Crect x='-9' y='-30' width='18' height='6' rx='2.5' fill='%237a3a22'/%3E%3Crect x='-9' y='-19' width='18' height='6' rx='2.5' fill='%237a3a22'/%3E%3Crect x='-9.5' y='-9' width='19' height='6' rx='2.5' fill='%237a3a22'/%3E%3Cpath d='M-6 -36 Q-9 -45 -4 -49 Q-1 -43 0 -39 Q1 -44 5 -49 Q9 -44 6 -36 Z' fill='%237a3a22'/%3E%3Cpath d='M36 -38 L38.6 -30.6 L46 -28 L38.6 -25.4 L36 -18 L33.4 -25.4 L26 -28 L33.4 -30.6 Z' fill='%23e2714f'/%3E%3C/svg%3E"); }
+  :root[data-theme="dark"] nav.tabs::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -52 80 104'%3E%3Cpath d='M-8 -3 L8 -3 Q21 16 30 40 L26 47 L21 41 L16 49 L11 42 L5 50 L0 43 L-5 50 L-11 42 L-16 49 L-21 41 L-26 47 L-30 40 Q-21 16 -8 -3 Z' fill='%23ee8b5e'/%3E%3Cpath d='M-5 -1 Q-12 20 -22 45 M-2 -1 Q-5 22 -8 47 M2 -1 Q5 22 8 47 M5 -1 Q12 20 22 45' stroke='%23b9502f' stroke-width='1.6' fill='none'/%3E%3Cpath d='M-6 -36 L6 -36 L7 -3 L-7 -3 Z' fill='%23c95a3a'/%3E%3Crect x='-9' y='-30' width='18' height='6' rx='2.5' fill='%23f0a07f'/%3E%3Crect x='-9' y='-19' width='18' height='6' rx='2.5' fill='%23f0a07f'/%3E%3Crect x='-9.5' y='-9' width='19' height='6' rx='2.5' fill='%23f0a07f'/%3E%3Cpath d='M-6 -36 Q-9 -45 -4 -49 Q-1 -43 0 -39 Q1 -44 5 -49 Q9 -44 6 -36 Z' fill='%23f0a07f'/%3E%3Cpath d='M36 -38 L38.6 -30.6 L46 -28 L38.6 -25.4 L36 -18 L33.4 -25.4 L26 -28 L33.4 -30.6 Z' fill='%23ffd2bd'/%3E%3C/svg%3E"); }
+}
+/* 2 · the bristle tuft in the card corner (was the folded corner) */
+.view > .card::after, .view > div:not(.card) > .card::after { top: 6px; right: 6px; width: 18px; height: 18px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M19 1 L12 3 M19 1 L13 7 M19 1 L16 9 M19 1 L18.6 10' stroke='%23e2714f' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M19 1 L15.5 1.6' stroke='%237a3a22' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); border-radius: 0; box-shadow: none !important; opacity: .85; }
+:root[data-theme="dark"] .view > .card::after, :root[data-theme="dark"] .view > div:not(.card) > .card::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M19 1 L12 3 M19 1 L13 7 M19 1 L16 9 M19 1 L18.6 10' stroke='%23ee8b5e' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M19 1 L15.5 1.6' stroke='%23f0a07f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-ui="arcade"] .view .card::after { border-radius: 0; }
+/* 3 · the sweep stroke under every screen title, drawn to the title's width, dust specks swept off the end */
+.view > h1:not(.sr-only), .td-head h1 { padding-bottom: 13px; overflow: visible; }
+.view > h1:not(.sr-only)::after, .td-head h1::after { left: 0; right: 0; width: auto; bottom: 0; height: clamp(8px, .3em, 12px); background: no-repeat 0 0 / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.5 C55 2.2 145 2.2 199 6 C145 9.6 55 10.6 1 7.5 Z' fill='%23e2714f'/%3E%3Cpath d='M14 7 C70 4 130 4 186 5.8 M24 8.2 C80 6 128 6 176 6.9' stroke='%23fff3e6' stroke-width='.55' fill='none' opacity='.55'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] .view > h1:not(.sr-only)::after, :root[data-theme="dark"] .td-head h1::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.5 C55 2.2 145 2.2 199 6 C145 9.6 55 10.6 1 7.5 Z' fill='%23ee8b5e'/%3E%3Cpath d='M14 7 C70 4 130 4 186 5.8 M24 8.2 C80 6 128 6 176 6.9' stroke='%232b1710' stroke-width='.55' fill='none' opacity='.55'/%3E%3C/svg%3E"); }
+.view > h1:not(.sr-only)::before, .td-head h1::before { content: ""; position: absolute; right: -22px; bottom: -1px; width: 20px; height: 12px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Ccircle cx='4' cy='8' r='1.9' fill='%23e2714f'/%3E%3Ccircle cx='10' cy='6' r='1.4' fill='%23e2714f' opacity='.8'/%3E%3Ccircle cx='15.5' cy='8.5' r='1' fill='%23e2714f' opacity='.6'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] .view > h1:not(.sr-only)::before, :root[data-theme="dark"] .td-head h1::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Ccircle cx='4' cy='8' r='1.9' fill='%23ee8b5e'/%3E%3Ccircle cx='10' cy='6' r='1.4' fill='%23ee8b5e' opacity='.8'/%3E%3Ccircle cx='15.5' cy='8.5' r='1' fill='%23ee8b5e' opacity='.6'/%3E%3C/svg%3E"); }
+/* 4 · the sparkle that marks now (the active tab, today on the calendar) */
+nav.tabs button.active::after, .cal .day.today::before { width: 9px; height: 9px; margin-left: -4.5px; border-radius: 0; transform: none; background: var(--sig);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+@media (min-width: 900px) { nav.tabs button.active::after { margin: -4.5px 0 0; transform: none; } }
+:root[data-ui="arcade"] nav.tabs button.active::after, :root[data-ui="arcade"] .cal .day.today::before { clip-path: none; width: 6px; height: 6px; }
+
+/* ═══ the sweep inside the screens ═══ */
+/* a ticked chore: a broom stroke wipes across its card, the dust goes, "swept" settles */
+.card.chore, .ch-line { position: relative; }
+.card.chore { overflow: hidden; }
+.bm-sweep { position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(100deg, transparent 0 30%, color-mix(in srgb, var(--sig) 26%, transparent) 38%, color-mix(in srgb, var(--sig-pale) 45%, transparent) 44%, color-mix(in srgb, var(--sig) 16%, transparent) 50%, transparent 58%) no-repeat;
+  background-size: 260% 100%; background-position: 130% 0; animation: bm-wipe .9s cubic-bezier(.4, .1, .3, 1) forwards; }
+.bm-sweep::after { content: "✦ swept"; position: absolute; right: 14px; bottom: 12px; font-weight: 800; font-size: 12px; letter-spacing: .04em; color: var(--sig); opacity: 0; animation: bm-swept 1.8s ease .55s forwards; }
+@keyframes bm-wipe { to { background-position: -60% 0; } }
+@keyframes bm-swept { 15% { opacity: 1; transform: translateY(-3px); } 70% { opacity: 1; } 100% { opacity: 0; } }
+.card.chore.just-swept { animation: bm-settle .9s ease; }
+@keyframes bm-settle { 0% { transform: translateX(0); } 30% { transform: translateX(3px) rotate(.25deg); } 60% { transform: translateX(-2px); } 100% { transform: none; } }
+/* the dust and sparkles that fly off (cheer) */
+.confetti.dust { width: 5px; height: 5px; border-radius: 50%; }
+.confetti.sparkle { width: 10px; height: 10px; border-radius: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+/* the bristle bar: how worn a chore is (empty = just swept, full = due) */
+.bm-due { height: 9px; margin: 8px 0 2px; border-radius: 6px; background: color-mix(in srgb, var(--sig) 10%, var(--card2)); overflow: hidden; }
+.bm-due i { display: block; height: 100%; border-radius: 6px 2px 2px 6px;
+  background: repeating-linear-gradient(105deg, color-mix(in srgb, var(--sig) 75%, transparent) 0 2px, var(--sig) 2px 4px, color-mix(in srgb, var(--sig-deep) 45%, var(--sig)) 4px 5px);
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 7px), transparent), repeating-linear-gradient(0deg, #000 0 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 7px), rgba(0,0,0,.35)); transition: width .6s ease; }
+.bm-due.soon i { filter: saturate(1.25); } .bm-due.late { background: var(--red-soft); } .bm-due.late i { background: repeating-linear-gradient(105deg, var(--red) 0 2px, color-mix(in srgb, var(--red) 70%, #000) 2px 3px); }
+/* the flatmates' 30-day bars are bristles too */
+.ho-bar i { background: repeating-linear-gradient(105deg, var(--sig) 0 2px, color-mix(in srgb, var(--sig-deep) 40%, var(--sig)) 2px 3px, var(--sig-pale) 3px 4px) !important; }
+/* supplies: broom heads wearing down (full · half · bare stick) */
+.ho-lv button { display: grid; place-items: center; color: var(--dim); } .ho-lv button svg { width: 22px; height: 22px; }
+.ho-sup.lv-ok .ho-lv button.on { background: var(--sig); color: #fff; } :root[data-ui="clean"] .ho-sup.lv-ok .ho-lv button.on { color: var(--bm-cocoa); }
+.ho-sup.lv-low .ho-lv button.on { background: #e3a866; color: #3b2108; }
+.ho-sup.lv-out .ho-lv button.on { background: var(--red); color: #fff; }
+.ho-count { background: var(--sig); }
+.ho-turn.me { background: var(--sig); border-color: var(--sig); } :root[data-ui="clean"] .ho-turn.me { color: var(--bm-cocoa); }
+.ho-person.me .ho-av { background: var(--sig); border-color: var(--sig-deep); }
+/* the swept floor: Broom's empty state */
+.card.bm-floor { text-align: center; padding: 18px 16px 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--sig) 7%, var(--card)), var(--card)); }
+.bm-floor-art { width: min(260px, 80%); height: auto; display: block; margin: 0 auto 8px; }
+.bm-floor-art .fl { stroke: color-mix(in srgb, var(--sig-deep) 40%, transparent); stroke-width: 2; stroke-linecap: round; }
+.bm-floor-art .sw { stroke: var(--sig); stroke-width: 4; fill: none; stroke-linecap: round; opacity: .35; }
+.bm-floor-art .pile circle { fill: color-mix(in srgb, var(--sig-deep) 55%, var(--sig)); opacity: .75; }
+.bm-floor-art .fan { fill: var(--sig); } .bm-floor-art .strand { stroke: #b9502f; stroke-width: 1.6; fill: none; } .bm-floor-art .stem { fill: #c95a3a; }
+.bm-floor-art .band, .bm-floor-art .tuft { fill: #7a3a22; } :root[data-theme="dark"] .bm-floor-art .band, :root[data-theme="dark"] .bm-floor-art .tuft { fill: #f0a07f; }
+.bm-floor-art .spark { fill: var(--sig); animation: bm-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; } .bm-floor-art .spark.sm { fill: var(--sig-pale); animation-delay: .8s; }
+.bm-floor-t { font-weight: 800; font-size: 17px; margin-bottom: 2px; }
+:root:not([data-ui="arcade"]) .bm-floor-t { font-family: var(--display); letter-spacing: -.02em; }
+@media (prefers-reduced-motion: reduce) { .bm-sweep { display: none; } .card.chore.just-swept { animation: none; } }

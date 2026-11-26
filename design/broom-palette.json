@@ -1,0 +1,28 @@
+{
+ "light": {
+  "tile": "#fff3e6",
+  "fan": "#e2714f",
+  "strand": "#b9502f",
+  "stem": "#c95a3a",
+  "band": "#7a3a22",
+  "bandline": "#f0a07f",
+  "tuft": "#7a3a22",
+  "edge": "#fff3e6",
+  "swoosh": "#e2714f",
+  "star1": "#e2714f",
+  "star2": "#f0a07f"
+ },
+ "dark": {
+  "tile": "#2b1710",
+  "fan": "#e2714f",
+  "strand": "#b9502f",
+  "stem": "#c95a3a",
+  "band": "#7a3a22",
+  "bandline": "#f0a07f",
+  "tuft": "#f0a07f",
+  "edge": "#2b1710",
+  "swoosh": "#e2714f",
+  "star1": "#ffd2bd",
+  "star2": "#f0a07f"
+ }
+}

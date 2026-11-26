@@ -1,4 +1,4 @@
-// Bills tab (view id 'life'): bills, renewals and subscriptions (paid ✓ moves a repeating one to its next date). The car is in Autolime.
+// Bills tab (view id 'life'): bills, renewals and subscriptions (paid ✓ moves a repeating one to its next date). The car is in Vehicular.
 // Calamansi only reminds; nothing is paid from here.
 import { h, toast, keyOf, fromKey, fmtDate } from './util.js';
 import * as L from './life.js';
@@ -21,7 +21,7 @@ function billsView() {
   out.push(h('div', { class: 'lf-list' }, list.map(b => billRow(b, now))));
   const rest = L.BILL_PRESETS.filter(p => !have.has(p.title.toLowerCase()));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with'), h('div', { class: 'chips' }, rest.map(p => h('button', { class: 'chip', onClick: () => billSheet(p) }, `${p.icon} ${p.title}`)), h('button', { class: 'chip', onClick: () => billSheet(null) }, '+ Your own')),
-    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Bills due soon go to Citrus as tasks on their day. Calamansi never pays anything itself.')));
+    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Bills due soon go to Citrus as tasks on their day. Broom never pays anything itself.')));
   return out;
 }
 function billRow(b, now) {
