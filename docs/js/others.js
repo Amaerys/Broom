@@ -1,8 +1,8 @@
 // Food and the car live in their own apps since Calamansi 2.0 (25/11/2026): Zest (food & cooking) and Autolime (the car).
 // Calamansi reads their status.json (read only, from the folders their tags point to) to show a card on Today, and sends old
 // links (?do=recipes, ?do=car…) on to them. Pure apart from the URLs; no DOM.
-export const ZEST_URL = 'https://zest-food.github.io/Zest/';
-export const AUTOLIME_URL = 'https://autolime-car.github.io/Autolime/';
+export const ZEST_URL = 'https://zest.citrusgrove.dev/';
+export const AUTOLIME_URL = 'https://vehicular.citrusgrove.dev/';
 
 /** Old Calamansi deep links → the app that owns them now, and its own ?do=. */
 const MOVED = {

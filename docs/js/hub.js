@@ -9,7 +9,7 @@ import * as D from './day.js';
 import * as R from './roster.js';
 import * as HO from './house.js';
 
-export const SITE_URL = 'https://calamansi-food.github.io/Broom/';
+export const SITE_URL = 'https://broom.citrusgrove.dev/';
 export const CONTRACT = 2;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;

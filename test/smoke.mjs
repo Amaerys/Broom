@@ -33,7 +33,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
   // Today: the Zest and Autolime cards (link cards until their status has been read)
   await tab('today'); const tdy = await p.locator('#view-today').innerText();
   check(/Food is in Zest now/.test(tdy) && /The car is in Vehicular now/.test(tdy) && /to buy for the flat/i.test(tdy), 'Today links to Zest and Autolime, and lists supplies to buy');
-  check(await p.locator('#view-today a[href^="https://zest-food.github.io/Zest/?from=calamansi"]').count() >= 1 && await p.locator('#view-today a[href^="https://autolime-car.github.io/Autolime/?from=calamansi"]').count() >= 1, 'the cards open Zest and Autolime');
+  check(await p.locator('#view-today a[href^="https://zest.citrusgrove.dev/?from=calamansi"]').count() >= 1 && await p.locator('#view-today a[href^="https://vehicular.citrusgrove.dev/?from=calamansi"]').count() >= 1, 'the cards open Zest and Autolime');
   check(await p.locator('nav.tabs button[data-view=kitchen], nav.tabs button[data-view=shop], nav.tabs button[data-view=car]').count() === 0, 'no Kitchen, Shop or Car tabs');
   for (const t of ['today', 'home', 'life']) { await tab(t); check(!/Old test omelette|Old test salmon|Test Camry|Electricity.*car/.test(await p.locator(`#view-${t}`).innerText()), `${t}: the old kitchen and car copy is not shown`); }
   // Home
@@ -84,9 +84,9 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
     await p.click('.toast button:has-text("Undo")'); await sleep(400);
     check(await p.evaluate(() => Object.keys(window.__calamansi.store.get().recipes || {}).length === 2 && Object.keys(window.__calamansi.store.get().cars || {}).length === 1), 'Undo brings it back');
     // an old bookmark goes on to the app that owns it now
-    await p.route(/zest-food\.github\.io|autolime-car\.github\.io/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>moved</title>' }));
-    await p.goto(`${url}?do=recipes`); await sleep(600); check(/zest-food\.github\.io\/Zest\/\?from=calamansi&do=recipes/.test(p.url()), 'an old ?do=recipes link opens Zest');
-    await p.goto(`${url}?do=insurance`); await sleep(600); check(/autolime-car\.github\.io\/Autolime\/\?from=calamansi&do=papers/.test(p.url()), 'an old ?do=insurance link opens Autolime');
+    await p.route(/zest\.citrusgrove\.dev|vehicular\.citrusgrove\.dev/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>moved</title>' }));
+    await p.goto(`${url}?do=recipes`); await sleep(600); check(/zest\.citrusgrove\.dev\/\?from=calamansi&do=recipes/.test(p.url()), 'an old ?do=recipes link opens Zest');
+    await p.goto(`${url}?do=insurance`); await sleep(600); check(/vehicular\.citrusgrove\.dev\/\?from=calamansi&do=papers/.test(p.url()), 'an old ?do=insurance link opens Vehicular');
   }
   check(!errors.length, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
   await ctx.close();

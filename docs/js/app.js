@@ -20,9 +20,9 @@ import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '2.1.0';
-const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
-const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
+export const VERSION = '2.2.0';
+const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
+const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
 // ---------------- runtime state (not persisted) ----------------
 const rt = {
