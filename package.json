@@ -1,9 +1,9 @@
 {
-  "name": "calamansi",
+  "name": "broom",
   "private": true,
   "type": "module",
-  "version": "1.4.0",
-  "description": "Calamansi \u2014 Home, Kitchen & daily life: chores around your shifts, recipes with air-fryer, oven and microwave times, a meal planner for 12-hour days and nights, the fridge, the shopping list, bills and the car. A PWA with no build step.",
+  "version": "2.2.1",
+  "description": "Broom: home and daily life around your shifts (chores shared with flatmates, household supplies, bills). A PWA with no build step.",
   "scripts": {
     "test": "bash test/all.sh",
     "bump": "sh scripts-bump.sh"

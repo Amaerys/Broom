@@ -2,8 +2,8 @@
   "id": "./",
   "name": "Broom",
   "short_name": "Broom",
-  "description": "Home and daily life around your shifts: chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Broom, the home app of the citrus family; food is in Zest, the car in Autolime.",
-  "start_url": "./index.html",
+  "description": "Home and daily life around your shifts: chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Broom, the home app of the citrus family; food is in Zest, the car in Vehicular.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -23,7 +23,7 @@
     {
       "name": "New chore",
       "short_name": "New chore",
-      "url": "./index.html?do=chore",
+      "url": "./?do=chore",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -35,7 +35,7 @@
     {
       "name": "Household supplies",
       "short_name": "Supplies",
-      "url": "./index.html?do=supplies",
+      "url": "./?do=supplies",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -47,7 +47,7 @@
     {
       "name": "Bills",
       "short_name": "Bills",
-      "url": "./index.html?do=bills",
+      "url": "./?do=bills",
       "icons": [
         {
           "src": "icons/icon-192.png",

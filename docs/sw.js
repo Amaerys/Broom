@@ -1,9 +1,10 @@
-// Calamansi service worker: precached app shell, network-first with a short timeout, Google Fonts cached for offline.
-const CACHE = 'calamansi-b249420389';
+// Broom service worker: precached app shell, network-first with a short timeout, Google Fonts cached for offline.
+const CACHE = 'calamansi-6d4a745187';
 const FONTS = 'calamansi-fonts-v1';   // kept across releases: font files are immutable, no need to fetch them again
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap';
 // Without these the app cannot start offline: install fails (and the old worker stays) if one is missing.
-const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
+// The page is cached as ./ only, never as index.html: Cloudflare answers /index.html with a redirect to /, and a cached redirect breaks navigations.
+const CORE = ['./', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
 // Everything else in docs/js (scripts-bump.sh writes it from the folder). Fetched one by one so a
 // file that was renamed or merged away does not block the install; it just is not cached.
 const JS = ['backup-check','chores-cal','chores','custom','day','google','home-ui','house','hub','life-ui','life','migrate','others','roster','store-alerts','store','today-ui'];
@@ -47,8 +48,8 @@ async function fontResponse(req) {
 // Network first so a new release shows up at once; the cache is the offline (or slow-network) fallback.
 // Only successful same-origin GETs are cached; only page navigations fall back to the app shell.
 async function shellResponse(e) {
-  const req = e.request, cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
-  // cache: 'no-cache' revalidates with the server, so the 10-minute browser cache on GitHub Pages can't serve last release's files
+  const req = e.request, cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : undefined));
+  // cache: 'no-cache' revalidates with the server, so a browser cache can't serve last release's files
   let saved; const net = fetch(req, { cache: 'no-cache' }).then(r => {
     if (r.ok && r.type === 'basic') { const copy = r.clone(); saved = caches.open(CACHE).then(c => c.put(req, copy)); }
     return r;

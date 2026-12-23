@@ -1,0 +1,10 @@
+{
+  // Broom (the home app; repo Amaerys/Broom) on Cloudflare Workers (static assets): the site is docs/, as it is.
+  // Workers Builds deploys this repo on every push to main (no build command; deploy command: npx wrangler deploy).
+  "name": "broom",
+  "compatibility_date": "2026-12-15",
+  "assets": { "directory": "./docs" },
+  "workers_dev": false,
+  // The first deploy puts the app at its own address, so nothing has to be added by hand in the dashboard.
+  "routes": [{ "pattern": "broom.citrusgrove.dev", "custom_domain": true }]
+}

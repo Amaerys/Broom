@@ -1,4 +1,6 @@
-# Calamansi — notes for Claude
+# Broom (was Calamansi): notes for Claude
+
+- The owner renamed the app Broom on 26/11/2026; repo Amaerys/Broom, live at https://broom.citrusgrove.dev/ (Cloudflare Worker `broom`, deploys on every push to main). Ids stay `calamansi` in storage keys, the Drive tag and `app` fields. In these notes Mandarin is Opus, Autolime is Vehicular, Clementine is Sudachi. Food moved to Zest and the car to Vehicular in 2.0.
 
 - Owner's app: Home, Kitchen & daily life. Split from Citrus Maxima (Amaerys/citrus-maxima) on 16/11/2026, after Mandarin and Clementine. Plain English in the UI, dates dd/mm/yyyy, metric, SAR.
 - One data owner per kind: chores, recipes, meals, the fridge (pantry), the shopping list, bills/renewals/subscriptions and cars → Calamansi. Shifts and rotas → Mandarin (read from `hub/mandarin/shifts.json` by `roster.js`, turned into eating/chore days by `day.js`). Goals → Citrus Plan (diet goals are simple Calamansi settings until Plan shares them). People → Clementine. Never write into another app's Drive folder.

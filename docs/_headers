@@ -1,4 +1,4 @@
-# Cloudflare Pages headers for Broom (broom.citrusgrove.dev). The app shell must never be served stale:
+# Cloudflare headers for Broom (broom.citrusgrove.dev). The app shell must never be served stale:
 # the service worker and the page are always re-checked, so a new upload reaches phones on the next open.
 /sw.js
   Cache-Control: no-cache
