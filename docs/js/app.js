@@ -37,9 +37,10 @@ import { closeHints, hint } from './hint.js';
 import { pic, plain } from './art.js';
 import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
+import { startLogoPlay } from './logoplay.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.3.1';
+export const VERSION = '3.3.2';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -784,4 +785,5 @@ function toggleRow(label, on, cb) {
 }
 
 window.__calamansi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB };   // for the console and the tests
+startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
 boot();
