@@ -1562,3 +1562,4 @@ nav.tabs button.active::after, .cal .day.today::before { width: 9px; height: 9px
 @media (pointer: coarse) { .chip { min-height: 42px; } .btn { min-height: 44px; } }
 @media (max-width: 480px) { .tiny { font-size: 13px; } }
 .toast, :root[data-ui] .toast { background: var(--card); color: var(--text); opacity: 0; } .toast.show, :root[data-ui] .toast.show { opacity: 1; }
+:root[data-ui="paper"] .ch-status.due { color: #8f5600; }

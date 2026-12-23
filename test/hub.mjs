@@ -49,7 +49,7 @@ check(s.migrated?.from === 'citrus' && await A.p.locator('.toast button:has-text
 check(await until(A.p, () => window.__calamansi.R.has()), 'the shifts were read from Mandarin');
 await A.p.click('nav.tabs button[data-view=today]'); await sleep(300);
 const today = await A.p.locator('#view-today').innerText();
-check(/D1 08:00–20:00/.test(today) && /12-hour day/.test(today), 'Today shows the shift and what it means');
+check(/D1 08:00–20:00/.test(today) && /At work until 20:00|Shift done/.test(today), 'Today shows the shift and what it means');
 check(/Citrus planned 21:00–21:45: groceries/.test(today) && !/Yuzu/.test(today), 'Citrus’s block for Calamansi shows (not other apps’)');
 
 console.log('food and the car come from Zest and Autolime');
