@@ -15,6 +15,14 @@ export const PRESETS = [
   { title: 'Iron scrubs / clothes', icon: '👔', every: 7, mins: 40 },
   { title: 'Clean the air fryer', icon: '🍟', every: 7, mins: 15 },
 ];
+/** To begin with: little jobs that fit a day off or the half hour after a 12-hour shift (hands-on minutes; the machine does the rest). */
+export const STARTERS = [
+  { title: 'Laundry', icon: '🧺', every: 4, mins: 15, why: 'scrubs clean before the next stretch' },
+  { title: 'Take the bins out', icon: '🗑️', every: 3, mins: 5, why: 'on the way to the car' },
+  { title: 'Change bed sheets', icon: '🛏️', every: 14, mins: 10, why: 'every second week' },
+  { title: 'Floor and desk', icon: '🧹', every: 7, mins: 25, why: 'one song list' },
+  { title: 'Bathroom', icon: '🚿', every: 14, mins: 25, why: 'every second week' },
+];
 export const LIMITS = { every: [1, 365], mins: [5, 480], title: 50 };
 const uid = () => 'c' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 const isKey = (v) => /^\d{4}-\d\d-\d\d$/.test(v || '');
@@ -78,6 +86,21 @@ export function dropPerson(s, pid) {
   let out = s; for (const c of Object.values(s.chores || {})) if ((c.turns || []).includes(pid)) out = updateChore(out, c.id, { turns: c.turns.filter(x => x !== pid) });
   return out;
 }
+/** Add a chore with its first time already found: your next days off, a different day from the other chores'. Saved here only (no calendar). */
+export function addPlanned(s, c, { now = new Date(), busyOf = () => [] } = {}) {
+  const id = c.id || uid(), s1 = addChore(s, { ...c, id }, now), on = (k) => Object.values(s.chores || {}).filter(x => x.id !== id && x.next?.date === k).length;
+  const slots = suggestSlots(s1, s1.chores[id], { now, busyOf, count: 10 }), rank = (x) => (x.off ? 0 : 3) + on(x.key) * 2 + (x.key === keyOf(now) ? 1 : 0) + (x.unknown ? 4 : 0);
+  const best = [...slots].sort((a, b) => rank(a) - rank(b) || a.date - b.date)[0];
+  return best ? updateChore(s1, id, { next: { date: best.key, start: best.start, mins: c.mins } }) : s1;
+}
+/** Late by more than another whole round: nobody was counting (a month away), so no number of days and no red. */
+export const stale = (c, now = new Date()) => !!c.lastDone && daysLate(c, now) > Math.max(7, c.every);
+/** After a long gap: every stale chore of yours gets a new time on the days ahead instead of a pile today. */
+export function freshStart(s, opts = {}) {
+  const now = opts.now || new Date(); let out = s;
+  for (const c of choreList(s, now)) if (stale(c, now) && !planned(c, now) && myTurn(c)) out = addPlanned(out, c, opts);
+  return out;
+}
 /** How many chores were ticked off since `since` (a date key). */
 /** mineOnly: your own ticks (who-did-it, plus older ticks from before 1.5 that have no name and so were yours). */
 export const doneSince = (s, since, { mineOnly = false } = {}) => Object.values(s.chores || {}).reduce((n, c) => {
@@ -137,5 +160,6 @@ export function rotaGaps(s, { now = new Date(), days = 10 } = {}) {
 /** What is due soon or overdue, for the Today card and Citrus: only your turns (a flatmate's turn is theirs to see). A chore added in the last day with no "last done" yet waits on Home instead of flooding Today. */
 export function dueSoon(s, now = new Date(), within = 1, { all = false } = {}) {
   return choreList(s, now).filter(c => (all || myTurn(c)) && (c.lastDone || c.next || +now - (c.at || 0) > 864e5)).map(c => ({ c, late: daysLate(c, now) }))
+    .filter(x => !(x.c.next && x.c.next.date > keyOf(addDays(now, 1)) && (!x.c.lastDone || stale(x.c, now))))   // given a time later this week: it can wait
     .filter(x => x.late >= -within || (x.c.next && x.c.next.date === keyOf(now))).sort((a, b) => b.late - a.late);
 }

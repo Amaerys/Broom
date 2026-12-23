@@ -22,7 +22,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function status(c, now = new Date()) {
   if (c.next && c.next.date >= keyOf(now)) return { cls: 'plan', text: `Planned ${slotText({ date: c.next.date, start: c.next.start })}` };
   const late = C.daysLate(c, now);
-  if (!c.lastDone) return { cls: 'due', text: 'Never logged — due now' };
+  if (C.stale(c, now)) return { cls: 'due', text: 'It has been a while' };
+  if (!c.lastDone) return { cls: 'due', text: 'Due whenever you like' };
   return late > 0 ? { cls: 'late', text: `${plural(late, 'day')} overdue` } : late === 0 ? { cls: 'due', text: 'Due today' } : { cls: 'ok', text: `Due ${relDay(C.dueDate(c, now))}` };
 }
 
@@ -128,7 +129,7 @@ const card = (c) => { const st = status(c), sh = C.shared(c), mine = C.myTurn(c)
     h('div', { class: 'row' }, h('div', { class: 'ch-ic' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, `every ${plural(c.every, 'day')} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone))}` : ''}${sh ? lastBy(c) : ''}`)), h('button', { class: 'btn sm ghost', 'aria-label': `Edit ${c.title}`, onClick: () => editSheet(c) }, '⋯')),
     h('div', { class: 'row ho-strow' }, h('div', { class: `ch-status ${st.cls} grow` }, st.text), sh ? h('span', { class: `ho-turn${mine ? ' me' : ''}` }, HO.turnText(S(), c)) : null),
     c.lastDone ? h('div', { class: `bm-due${late ? ' late' : w >= .8 ? ' soon' : ''}`, role: 'img', 'aria-label': `${Math.min(100, Math.round(w * 100))}% of the way to due` }, h('i', { style: { width: `${Math.min(100, Math.max(4, Math.round(w * 100)))}%` } })) : null,
-    !c.lastDone ? askLast(c) : null,
+    !c.lastDone && !c.next ? askLast(c) : null,
     sh && !mine
       ? h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => done(c, 'me') }, 'I did it'), h('button', { class: 'btn primary grow', onClick: () => done(c, who) }, `${HO.nameOf(S(), who)} did it ✓`))
       : h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => planSheet(c) }, c.next ? 'Re-plan' : 'Find a time'), h('button', { class: 'btn primary grow', onClick: () => done(c, 'me') }, 'Done ✓'))); };
@@ -140,7 +141,7 @@ export function renderHome() {
 }
 function choresView() {
   const now = new Date(), list = C.choreList(S(), now), have = new Set(list.map(c => c.title.toLowerCase()));
-  const late = list.filter(c => c.lastDone && C.daysLate(c, now) > 0).length, plan = list.filter(c => c.next && c.next.date >= keyOf(now)).length;
+  const late = list.filter(c => c.lastDone && C.daysLate(c, now) > 0 && !C.stale(c, now)).length, plan = list.filter(c => c.next && c.next.date >= keyOf(now)).length;
   const dueNow = list.filter(c => !(c.next && c.next.date >= keyOf(now)) && (!c.lastDone || C.daysLate(c, now) === 0)).length;
   const sum = list.length ? [late ? `${late} overdue` : '', dueNow ? `${dueNow} due today` : '', plan ? `${plan} planned` : ''].filter(Boolean).join(' · ') || 'all on track' : '';
   const out = [h('div', { class: 'small muted ch-lead' }, 'Chores fitted around your shifts: days off first, short ones after work, never right before a night.', sum ? h('b', { class: 'ch-sum' }, ` ${sum}`) : null)];
@@ -149,7 +150,7 @@ function choresView() {
   out.push(h('div', { class: 'ch-grid' }, ...mine.map(card)));
   if (theirs.length) out.push(h('div', { class: 'ho-sub' }, 'Flatmates’ turns'), h('div', { class: 'ch-grid' }, ...theirs.map(card)));
   const rest = C.PRESETS.filter(p => !have.has(p.title.toLowerCase()));
-  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with'), h('div', { class: 'chips' }, rest.map(p => h('button', { class: 'chip', onClick: () => { ctx.update(s => C.addChore(s, p)); ctx.render(); } }, `${p.icon} ${p.title}`)), h('button', { class: 'chip', onClick: () => editSheet(null) }, '+ Your own'))));
+  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, list.length ? 'Add another' : 'Start with'), h('div', { class: 'chips' }, rest.map(p => h('button', { class: 'chip', onClick: () => { ctx.update(s => C.addPlanned(s, p, { busyOf: ctx.busyOf })); ctx.render(); } }, `${p.icon} ${p.title}`)), h('button', { class: 'chip', onClick: () => editSheet(null) }, '+ Your own'))));
   return out;
 }
 
@@ -162,7 +163,7 @@ export function sweptFloor(title, sub) {
 }
 export function todayCard() {
   const due = C.dueSoon(S()); if (!due.length) return null;
-  const late = due.filter(x => x.c.lastDone && x.late > 0).length;
+  const late = due.filter(x => x.c.lastDone && x.late > 0 && !C.stale(x.c)).length;
   return h('div', { class: `card chores-today${late ? ' has-late' : ''}` }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Home', late ? h('span', { class: 'ch-badge' }, `${late} overdue`) : null), h('button', { class: 'btn sm ghost', onClick: () => { ctx.go('home'); } }, due.length > 3 ? `All ${due.length}` : 'All chores')),
     due.slice(0, 3).map(({ c }) => { const st = status(c); return h('div', { class: 'row ch-line', 'data-chore': c.id }, h('span', { class: 'ch-ic sm' }, c.icon), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: `ch-status ${st.cls}` }, st.text)), h('button', { class: 'btn sm', onClick: () => planSheet(c) }, c.next ? 'Move' : 'Plan'), h('button', { class: 'btn sm primary', 'aria-label': `${c.title} done`, onClick: () => done(c) }, '✓')); }));
 }

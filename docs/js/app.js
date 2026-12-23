@@ -20,7 +20,7 @@ import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '2.2.1';
+export const VERSION = '2.3.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -62,7 +62,7 @@ async function boot() {
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
-    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null };
+    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn() };
   HU.initHome(sub); LU.initLife(sub); TU.initToday(sub);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);

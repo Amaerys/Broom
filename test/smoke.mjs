@@ -32,7 +32,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T09:30:00+03:00', 'clean
   check(!/car has its own tab/i.test(await p.locator('#view-life').innerText()), 'Bills has no car card any more');
   // Today: the Zest and Autolime cards (link cards until their status has been read)
   await tab('today'); const tdy = await p.locator('#view-today').innerText();
-  check(/Food is in Zest now/.test(tdy) && /The car is in Vehicular now/.test(tdy) && /to buy for the flat/i.test(tdy), 'Today links to Zest and Autolime, and lists supplies to buy');
+  check(/Food is in Zest, the car in Vehicular/.test(tdy) && !/Food is in Zest now|Shopping \(Zest\)/.test(tdy) && /to buy for the flat/i.test(tdy), 'Today is about home: one quiet line to Zest and Vehicular, and supplies to buy');
   check(await p.locator('#view-today a[href^="https://zest.citrusgrove.dev/?from=calamansi"]').count() >= 1 && await p.locator('#view-today a[href^="https://vehicular.citrusgrove.dev/?from=calamansi"]').count() >= 1, 'the cards open Zest and Autolime');
   check(await p.locator('nav.tabs button[data-view=kitchen], nav.tabs button[data-view=shop], nav.tabs button[data-view=car]').count() === 0, 'no Kitchen, Shop or Car tabs');
   for (const t of ['today', 'home', 'life']) { await tab(t); check(!/Old test omelette|Old test salmon|Test Camry|Electricity.*car/.test(await p.locator(`#view-${t}`).innerText()), `${t}: the old kitchen and car copy is not shown`); }

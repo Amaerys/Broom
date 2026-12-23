@@ -12,3 +12,5 @@
 - Browser tests pin the clock (`page.clock.install`) and run in Asia/Riyadh.
 - Keep `tools/check-imports.mjs` green: every named import and `X.name` use must exist. `tools/icons.mjs` redraws the PNG icons from `docs/icons/icon.svg`.
 - Add seminal upgrades to the App Building Master Log (skill: app-master-log).
+- 2.3 (23/12/2026): Today starts with small jobs (`chores.js STARTERS`, `addPlanned` finds a day off) and the dates that matter (`life.js PAPER_PRESETS`, passport, iqama, SCFHS…) while nothing is set up; after a long gap `stale` chores are never counted as overdue and "Fresh start" spreads them. Repeating bills keep their day of the month (`bill.day`), `catchUp` settles several periods, auto-pay moves on by itself (`current`, a view only). status.json `dates` (`hub.js buildDates`) carries bills and renewals for Citrus's phone calendar. `test/start.mjs`.
+- Zest and Vehicular have cards on Today only once their status has been read; otherwise one quiet line.

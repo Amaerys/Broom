@@ -22,17 +22,27 @@ function choreLine(c, now) {
   return { title: c.title, icon: c.icon, late: c.lastDone ? Math.max(0, late) : 0, status: planned ? `planned ${c.next.date === keyOf(now) ? 'today' : c.next.date} ${hm(c.next.start)}` : !c.lastDone ? 'due now' : late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'due today' : `due in ${plural(-late, 'day')}`, ...(planned ? { planned: { date: c.next.date, start: hm(c.next.start) } } : {}) };
 }
 
+/** The due dates Citrus puts on your phone's calendar: every bill and renewal up to 400 days ahead, the next three times for a
+ *  repeating one, so it still rings if you never open Broom. Auto-pay bills are left out (they pay themselves). No amounts. */
+export function buildDates(s, now = new Date()) {
+  const t = keyOf(now), max = keyOf(addDays(now, 400)), out = [];
+  for (const b of L.billList(s, now)) {
+    if (b.done || (b.autopay && b.every && b.every < 6)) continue; let d = b.due, n = 0;
+    while (d <= max && n < 3) { if (d >= t) { out.push({ id: `bill-${b.id}-${d}`.slice(0, 60), title: `${b.title}${b.kind === 'renewal' ? ': renew' : ' due'}`.slice(0, 60), date: d, kind: b.kind === 'renewal' ? 'renewal' : 'bill', lead: b.remind, url: `${SITE_URL}?do=bills` }); n++; } if (!b.every) break; d = L.addMonths(d, b.every, b.day); }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).slice(0, 40);
+}
 /** status.json for Citrus (HUB.md v2). */
 export function buildStatus(s, now = new Date()) {
   const c = CZ.custom(s); D.setTiming(c.day);
   const t = keyOf(now);
-  const due = C.dueSoon(s, now), late = due.filter(x => x.c.lastDone && x.late > 0), dueToday = due.filter(x => x.late >= 0 || !x.c.lastDone);
+  const due = C.dueSoon(s, now), late = due.filter(x => x.c.lastDone && x.late > 0 && !C.stale(x.c, now)), dueToday = due.filter(x => x.late >= 0 || !x.c.lastDone);
   const bills = L.billsDue(s, now), need = HO.needed(s);
   const bits = [];
   if (dueToday.length) bits.push(`${plural(dueToday.length, 'chore')} due`);
   if (need.length) bits.push(`${plural(need.length, 'thing')} to buy for the flat`);
-  if (bills.length) bits.push(`${plural(bills.length, 'bill')} due`);
-  if (!bits.length) bits.push('home on track');
+  const papers = bills.filter(b => b.kind === 'renewal').length; if (bills.length - papers) bits.push(`${plural(bills.length - papers, 'bill')} due`); if (papers) bits.push(`${plural(papers, 'renewal')} to start`);
+  if (!bits.length) bits.push(Object.keys(s.chores || {}).length || Object.keys(s.bills || {}).length ? 'home on track' : 'nothing set up yet');
 
   const pending = [];
   for (const x of late.slice(0, 4)) pending.push(`${x.c.title}: ${plural(x.late, 'day')} overdue`);
@@ -65,8 +75,8 @@ export function buildStatus(s, now = new Date()) {
     updatedAt: now.toISOString(),
     drive: { byTag: true },   // finds its folders by tag (claude/drive-layout.md): Citrus may move them into Citrus/…
     summary: bits.join(' · ').slice(0, 140),
-    today: { date: t, done: !late.length && !due.some(x => x.late >= 0) },
-    next, asks: [], metrics, pending: pending.slice(0, 10), inbox: inbox.slice(0, 25), actions,
+    today: { date: t, done: !late.length && !due.some(x => x.late >= 0 && !(x.c.next && x.c.next.date > t)) },
+    next, asks: [], metrics, pending: pending.slice(0, 10), inbox: inbox.slice(0, 25), dates: buildDates(s, now), actions,
     extra: {
       chores: due.slice(0, 6).map(x => choreLine(x.c, now)),
       // household supplies to buy (names only; never flatmates' names): Zest puts them on its shopping list

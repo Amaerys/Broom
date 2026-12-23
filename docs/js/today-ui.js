@@ -2,6 +2,8 @@
 // and a card each from Zest (food) and Autolime (the car), read from their status.json. Cards follow your order (Customise › Today).
 import { h, toast, keyOf, fromKey, addDays, fmtDate, DAY_NAMES, MONTHS } from './util.js';
 import * as HU from './home-ui.js';
+import * as LU from './life-ui.js';
+import * as C from './chores.js';
 import * as HO from './house.js';
 import * as OT from './others.js';
 import * as L from './life.js';
@@ -14,28 +16,50 @@ const S = () => ctx.S();
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-/** One plain sentence about what today's shift means at home. */
-export function dayTip(dk) {
-  const sh = dk.shift;
+/** The next day off the loaded rota knows about (from tomorrow), or null. */
+export function nextOff(now = new Date()) { for (let i = 1; i <= 14; i++) { const d = addDays(now, i), k = D.dayKind(d); if (k.kind === 'unknown') return null; if (k.kind === 'off' || k.kind === 'leave') return d; } return null; }
+const dayName = (d, now) => keyOf(d) === keyOf(addDays(now, 1)) ? 'tomorrow' : `${DAY_NAMES[d.getDay()]} ${fmtDate(d).slice(0, 5)}`;
+/** One plain sentence about what today's shift means at home: it knows whether the shift is still ahead or behind you. */
+export function dayTip(dk, now = new Date()) {
+  const sh = dk.shift, mins = now.getHours() * 60 + now.getMinutes(), off = nextOff(now), wait = off ? `You are off ${dayName(off, now)}.` : '';
   switch (dk.kind) {
-    case 'day': return `12-hour day until ${hm(sh.end)}: a quick breakfast, lunch packed, and something fast when you get home.`;
-    case 'evening': return `Shift from ${hm(sh.start)}: a proper meal before you go, dinner packed.`;
-    case 'first-night': return `Night from ${hm(sh.start)}: rest this afternoon, eat around ${hm(sh.start - 150)} and pack the night meal. No chores right before it.`;
-    case 'night': return `Coming off a night and back on at ${hm(sh.start)}: sleep first, something light now, a proper meal when you wake.`;
-    case 'postnight': return 'After the night: something light, then sleep. Nothing heavy; chores can wait for the afternoon.';
-    case 'leave': return 'On leave: a good day for the big chores and a proper cook.';
-    case 'unknown': return 'Opus hasn’t shared today’s shift: planned like a day off.';
-    default: return 'Day off: the best day for chores, the shop and a batch cook.';
+    case 'day': return mins >= sh.end ? `Shift done. Home can wait. ${wait}` : `At work until ${hm(sh.end)}. Nothing has to happen at home today. ${wait}`;
+    case 'evening': return `Work from ${hm(sh.start)}: a small job before it, if any.`;
+    case 'first-night': return mins >= sh.start ? 'On nights. Home can wait.' : `Night from ${hm(sh.start)}: rest this afternoon, no chores right before it.`;
+    case 'night': return `Between nights, back on at ${hm(sh.start)}: sleep first. Home can wait.`;
+    case 'postnight': return 'Last night is behind you. Sleep, then one small job at most.';
+    case 'leave': return 'On leave: a good day for one of the bigger jobs.';
+    case 'unknown': return ctx.hasShifts() ? 'Opus has no rota for this day yet, so Broom doesn’t guess if you are free.' : 'Your shifts show here once Opus has shared them.';
+    default: return 'Day off. One job done early leaves the rest of the day to you.';
   }
 }
 function dayCard() {
   const now = new Date(), dk = D.dayKind(now), sh = dk.shift, blocks = ctx.planBlocks(keyOf(now));
-  const tomorrow = D.dayKind(addDays(now, 1));
   return h('div', { class: 'card hero td-day' },
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'title' }, D.KIND_LABEL[dk.kind]), sh.status === 'work' ? h('div', { class: 'td-shift' }, D.shiftText(sh), sh.site ? h('span', { class: 'tiny dim' }, ` · ${sh.site}`) : null) : null), h('span', { class: `td-badge k-${dk.kind}` }, dk.kind === 'off' ? '🌿' : dk.kind === 'day' ? '☀️' : /night/.test(dk.kind) ? '🌙' : dk.kind === 'leave' ? '🏖️' : '❔')),
-    h('div', { class: 'small', style: { marginTop: '6px' } }, dayTip(dk)),
-    tomorrow.kind === 'first-night' && dk.kind !== 'first-night' && dk.kind !== 'night' ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Tomorrow is a night (${D.shiftText(tomorrow.shift)}): cook today for the packed meals.`) : null,
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'title' }, dk.kind === 'unknown' ? 'Rota not loaded' : D.KIND_LABEL[dk.kind]), sh.status === 'work' ? h('div', { class: 'td-shift' }, D.shiftText(sh), sh.site ? h('span', { class: 'tiny dim' }, ` · ${sh.site}`) : null) : null), dk.kind === 'unknown' ? null : h('span', { class: `td-badge k-${dk.kind}` }, dk.kind === 'off' ? '🌿' : dk.kind === 'day' ? '☀️' : /night/.test(dk.kind) ? '🌙' : dk.kind === 'leave' ? '🏖️' : '☀️')),
+    h('div', { class: 'small', style: { marginTop: '6px' } }, dayTip(dk, now).trim()),
     blocks.length ? h('div', { class: 'td-blocks' }, blocks.map(b => h('div', { class: 'tiny' }, `🍊 Citrus planned ${b.start}${b.end ? `–${b.end}` : ''}: ${String(b.title).replace(/^(Broom|Calamansi):\s*/, '')}`))) : null);
+}
+
+// ───────────────────────── starting: a few small jobs, and the dates that matter, one tap each
+const planText = (c, now) => c.next ? (c.next.date === keyOf(now) ? 'today' : dayName(fromKey(c.next.date), now)) : 'added';
+/** Until two chores and one date are in, Today starts with them instead of an empty floor. */
+let started = 0;   // stays up for this visit once touched, so it doesn't vanish under your thumb
+function startCards() {
+  const s = S(), now = new Date(), nc = Object.values(s.chores || {}), nb = Object.values(s.bills || {}); if (!started && (nc.length || nb.length)) return []; started = 1;
+  const pick = (c) => { const have = nc.find(x => x.title.toLowerCase() === c.title.toLowerCase());
+    return h('button', { class: `st-row${have ? ' on' : ''}`, 'aria-pressed': String(!!have), onClick: () => { const before = S(); ctx.update(st => have ? C.deleteChore(st, have.id) : C.addPlanned(st, c, { busyOf: ctx.busyOf })); ctx.render(); if (have) toast(`${c.title} taken off`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } },
+      h('span', { class: 'st-ic' }, c.icon), h('span', { class: 'grow' }, h('b', {}, c.title), h('span', { class: 'tiny dim' }, have ? `first time: ${planText(have, now)}` : `${c.mins} min · every ${c.every} days`)), h('span', { class: 'st-add', 'aria-hidden': 'true' }, have ? '✓' : '+')); };
+  const date = (b) => { const have = nb.find(x => x.title.toLowerCase() === b.title.toLowerCase()); return h('button', { class: `chip${have ? ' sel' : ''}`, onClick: () => LU.billSheet(have || b) }, `${b.icon} ${b.title}${have ? ` · ${fmtDate(fromKey(have.due)).slice(0, 5)}` : ''}`); };
+  return [h('div', { class: 'card st-card' }, h('div', { class: 'title' }, 'Small jobs, one tap each'), h('div', { class: 'small muted' }, 'Broom finds a day off for each one, never right after a night.'), h('div', { class: 'st-rows' }, C.STARTERS.map(pick)), nc.length ? h('button', { class: 'btn primary', style: { width: '100%', marginTop: '10px' }, onClick: () => { started = 0; ctx.render(); window.scrollTo(0, 0); } }, 'That’s enough') : null),
+    h('div', { class: 'card' }, h('div', { class: 'title' }, 'Dates that bite if you forget'), h('div', { class: 'small muted', style: { margin: '2px 0 10px' } }, 'Type each one once. It rings on your phone’s calendar through Citrus.'), h('div', { class: 'chips' }, [...L.PAPER_PRESETS.slice(0, 3), ...L.BILL_PRESETS.slice(0, 4)].map(date))),
+    ctx.signedIn() ? null : h('button', { class: 'btn ghost', style: { width: '100%' }, onClick: () => ctx.go('more') }, 'Used Broom before? Sign in and it all comes back')];
+}
+/** After a month away: no pile, one tap. */
+function backCard() {
+  const s = S(), now = new Date(), old = C.choreList(s, now).filter(c => C.stale(c, now) && C.myTurn(c) && !(c.next && c.next.date >= keyOf(now))); if (old.length < 2) return null;
+  return h('div', { class: 'card st-card' }, h('div', { class: 'title' }, 'Welcome back'), h('div', { class: 'small', style: { margin: '4px 0 12px' } }, `${old.length} chores went on without Broom, and that is fine. Spread them over your next days off?`),
+    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => { const before = S(); ctx.update(st => C.freshStart(st, { busyOf: ctx.busyOf })); ctx.render(); toast('A fresh start: each on its own day', 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Fresh start'), h('button', { class: 'btn', onClick: () => ctx.go('home', 'chores') }, 'Let me see them')));
 }
 function suppliesCard() {
   const need = HO.needed(S()); if (!need.length) return null;
@@ -45,13 +69,13 @@ function suppliesCard() {
 function billsCard() {
   const s = S(), now = new Date(), bills = L.billsDue(s, now); if (!bills.length) return null;
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Bills'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('life', 'bills') }, 'Open')),
-    bills.slice(0, 4).map(b => { const st = L.billState(b, now); return h('div', { class: 'row td-line' }, h('span', {}, b.icon), h('span', { class: 'grow small' }, b.title, b.amount ? h('span', { class: 'tiny dim' }, ` · ${b.amount} SAR`) : null), h('span', { class: `tiny ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text),
-      h('button', { class: 'btn sm', onClick: () => { const before = S(); ctx.update(st2 => L.payBill(st2, b.id, now)); ctx.render(); toast(`${b.title} paid`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, '✓')); }));
+    bills.slice(0, 4).map(b => { const st = L.behind(b, now) >= 2 ? { cls: 'due', text: `${L.behind(b, now)} not ticked` } : L.billState(b, now); return h('div', { class: 'row td-line' }, h('span', {}, b.icon), h('span', { class: 'grow small' }, b.title, b.amount ? h('span', { class: 'tiny dim' }, ` · ${b.amount} SAR`) : null), h('span', { class: `tiny ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text),
+      h('button', { class: 'btn sm', onClick: () => { const before = S(); ctx.update(st2 => L.behind(b, now) >= 2 ? L.catchUp(st2, b.id, now) : L.payBill(st2, b.id, now)); ctx.render(); toast(`${b.title} ${b.kind === 'renewal' ? 'renewed' : 'paid'} · next ${fmtDate(fromKey(S().bills[b.id].due))}`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, '✓')); }));
 }
 /** Food today, from Zest's status.json: what is planned, the shopping list, protein so far. Tap → Zest. */
 function foodCard() {
   const z = ctx.other('zest');
-  if (!z) return h('a', { class: 'card td-app td-zest', href: OT.zestLink('today') }, h('span', { class: 'td-app-ic' }, '🍋'), h('span', { class: 'grow' }, h('b', {}, 'Food is in Zest now'), h('span', { class: 'tiny dim' }, ' · recipes, meal plan, fridge, shopping')), h('span', {}, '→'));
+  if (!z) return null;
   const lines = [];
   if (z.meals.length) lines.push(z.meals.map(m => `${m.done ? '✓ ' : ''}${m.label}: ${m.title}`).join(' · '));
   else if (z.summary) lines.push(z.summary);
@@ -64,7 +88,7 @@ function foodCard() {
 /** The car, from Autolime's status.json: the most urgent thing, the service day, the trip. Tap → Vehicular. */
 function carCard() {
   const a = ctx.other('autolime');
-  if (!a) return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('span', { class: 'td-app-ic' }, '🚗'), h('span', { class: 'grow' }, h('b', {}, 'The car is in Vehicular now'), h('span', { class: 'tiny dim' }, ' · service, papers, fuel, the trip')), h('span', {}, '→'));
+  if (!a) return null;
   const now = new Date(), days = (k) => Math.round((fromKey(k) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
   const lines = [a.summary || a.next?.title || 'All good'];
   if (a.plan && days(a.plan.date) >= 0) lines.push(`🔧 Service ${fmtDate(fromKey(a.plan.date))} (in ${plural(days(a.plan.date), 'day')})${a.plan.items ? ` · ${plural(a.plan.items, 'item')}` : ''}`);
@@ -74,15 +98,17 @@ function carCard() {
 }
 function actionsCard() {
   return h('div', { class: 'card td-acts' }, h('div', { class: 'title' }, 'Quick'), h('div', { class: 'row wrap' },
-    h('button', { class: 'btn sm', onClick: () => HU.editSheet(null) }, '🧹 New chore'), h('button', { class: 'btn sm', onClick: () => ctx.go('home', 'supplies') }, '🧴 Supplies'),
-    h('a', { class: 'btn sm', href: OT.zestLink('shop') }, '🛒 Shopping (Zest)'), h('a', { class: 'btn sm', href: OT.zestLink('plan') }, '🍱 Meals (Zest)'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Car (Vehicular)')));
+    h('button', { class: 'btn', onClick: () => HU.editSheet(null) }, '🧹 New chore'), h('button', { class: 'btn', onClick: () => ctx.go('home', 'supplies') }, '🧴 Supplies'), h('button', { class: 'btn', onClick: () => ctx.go('life') }, '🧾 Bills')));
 }
+/** The two apps food and the car moved to: a quiet line, not cards. */
+const elsewhere = () => h('div', { class: 'td-else small muted' }, 'Food is in ', h('a', { href: OT.zestLink('today') }, 'Zest'), ', the car in ', h('a', { href: OT.autolimeLink('dash') }, 'Vehicular'), '.');
 export function renderToday() {
   const now = new Date(), c = CZ.custom(S());
-  const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`), h('div', { class: 'small muted' }, `${fmtDate(now)} · ${ctx.summary()}`));
-  const make = { day: dayCard, chores: HU.todayCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: actionsCard };
+  const start = startCards(), fresh = start.length > 0, back = fresh ? null : backCard();
+  const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`), fresh ? null : h('div', { class: 'small muted' }, ctx.summary()));
+  const make = { day: dayCard, chores: back ? () => null : HU.todayCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
   const cards = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id)).map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
-  const calm = !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length;
-  return [head, ...cards, calm ? HU.sweptFloor('All swept', 'No chores due, nothing to buy, no bills waiting.') : null];
+  const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length;
+  const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
+  return [head, ...(fresh ? start : [back]), ...cards.slice(0, 1), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, ...cards.slice(1), elsewhere()];
 }
-void fromKey; void plural;
