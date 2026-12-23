@@ -21,6 +21,15 @@ export function seed(kind, now) {
       { id: 'c5', title: 'Change bed sheets', icon: '🛏️', every: 14, mins: 10, lastDone: k(-1), hist: [k(-1)], next: null },
       { id: 'c6', title: 'Room cleaning', icon: '🧹', every: 7, mins: 40, lastDone: k(-7), hist: [k(-7)], turns: ['p1', 'me'], doneBy: [[k(-7), 'me']], next: null }]),
     supplies: rec([{ id: 'h1', name: 'Dish soap', icon: '🧴', level: 'low', lowAt: k(-1), bought: [k(-30)], shared: true }, { id: 'h2', name: 'Toilet paper', icon: '🧻', level: 'ok', bought: [k(-44), k(-24), k(-4)], shared: true }, { id: 'h3', name: 'Gas cylinder', icon: '🔥', level: 'out', lowAt: k(0), bought: [k(-60)], shared: true }]),
+    things: rec([
+      { id: 't1', name: 'AC in my room', kind: 'ac', icon: 'ac', room: 'bedroom', where: '', brand: 'Testair', model: 'TA-18', serial: '', bought: k(-400), shop: '', price: 1450, warranty: k(20), note: '', care: [{ id: 'ac0', title: 'Rinse the filter', every: 14, last: k(-15), how: 'Switch it off first.', who: '' }, { id: 'ac1', title: 'Service by a technician', every: 365, last: k(-200), how: '', who: 'pro' }] },
+      { id: 't2', name: 'Water heater', kind: 'heater', icon: 'heater', room: 'bathroom', where: '', brand: '', model: '', serial: '', bought: '', shop: '', price: 0, warranty: '', note: '', care: [{ id: 'heater0', title: 'Check by a professional', every: 365, last: '', how: '', who: 'pro' }] },
+      { id: 't3', name: 'Drill', kind: 'box', icon: 'toolbox', room: 'hall', where: 'top shelf of the cupboard', brand: '', model: '', serial: '', bought: '', shop: '', price: 0, warranty: '', note: '', care: [], check: 'whose is it?' }]),
+    repairs: rec([
+      { id: 'r1', title: 'The tap drips', thing: '', room: 'kitchen', icon: 'tap', type: 'flood', date: k(-5), status: 'open', danger: false, fixedAt: '', by: '', cost: 0, paidBy: '', warranty: '', note: '' },
+      { id: 'r2', title: 'New hose', thing: 't1', room: '', icon: 'wrench', type: '', date: k(-90), status: 'done', danger: false, fixedAt: k(-88), by: 'Test Plumber', cost: 150, paidBy: 'me', warranty: k(60), note: '' }]),
+    pros: rec([{ id: 'o1', name: 'Test Plumber', trade: 'Plumber', phone: '0500000000', note: '' }]),
+    notes: rec([{ id: 'n1', title: 'Bins', text: 'Green bag on Sunday, black bag every night.' }]),
     bills: rec([{ id: 'b1', title: 'Rent', icon: '🏠', kind: 'bill', amount: 3000, every: 1, due: k(3), day: add(now, 3).getDate(), remind: 5, autopay: false, paid: [k(-27)], note: '' }, { id: 'b2', title: 'Electricity', icon: '💡', kind: 'bill', amount: 240, every: 1, due: k(12), day: add(now, 12).getDate(), remind: 3, autopay: false, paid: [], note: '' }, { id: 'b3', title: 'Passport', icon: '🛂', kind: 'renewal', amount: 0, every: 60, due: k(200), day: add(now, 200).getDate(), remind: 240, autopay: false, paid: [], note: '' }]),
   };
 }

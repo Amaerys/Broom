@@ -3,6 +3,7 @@
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';
 import { meState, shiftOn } from './day.js';
 import { isKey as isArt } from './art.js';
+import { keepExtra } from './extra-ui.js';
 
 export const PRESETS = [
   { title: 'Room cleaning', icon: 'broom', every: 7, mins: 60 },
@@ -55,7 +56,7 @@ export function addChore(s, c, now = new Date()) {
     doneBy: Array.isArray(c.doneBy) ? c.doneBy.filter(x => Array.isArray(x) && isKey(x[0]) && typeof x[1] === 'string').map(x => [x[0], x[1].slice(0, 20)]).slice(-40) : [],
     next: n && isKey(n.date) ? { date: n.date, start: Math.max(0, Math.min(1439, +n.start || 0)), mins: +n.mins || 0, eventId: String(n.eventId || ''), calendarId: String(n.calendarId || ''), key: String(n.key || '') } : null,
     // 3.0: the room it is in, a day it waits for ("not before"), and one-off jobs (`every` is only a filler for them, so an older version still reads the record)
-    ...(c.room ? { room: String(c.room).slice(0, 40) } : {}), ...(isKey(c.snooze) ? { snooze: c.snooze } : {}), ...(c.once ? { once: true, every: 365 } : {}), ...(c.note ? { note: String(c.note).slice(0, 400) } : {}), at: Date.now() };   // every edit is a new edit time, so a merge keeps it
+    ...(c.room ? { room: String(c.room).slice(0, 40) } : {}), ...(isKey(c.snooze) ? { snooze: c.snooze } : {}), ...(c.once ? { once: true, every: 365 } : {}), ...(c.note ? { note: String(c.note).slice(0, 400) } : {}), ...keepExtra(c), at: Date.now() };   // every edit is a new edit time, so a merge keeps it
   return { ...s, chores: { ...(s.chores || {}), [id]: ch } };
 }
 export const updateChore = (s, id, patch) => s.chores?.[id] ? addChore(s, { ...s.chores[id], ...patch, id }) : s;
@@ -113,7 +114,7 @@ export const doneSince = (s, since, { mineOnly = false } = {}) => Object.values(
 /** Day the chore is due (never done → today). */
 export const dueDate = (c, now = new Date()) => { const d = c.lastDone && !c.once ? addDays(fromKey(c.lastDone), c.every) : startOfDay(now), z = isKey(c.snooze) ? fromKey(c.snooze) : null; return z && (z > d || c.once) ? z : d; };
 /** A one-off job that is done: out of every list, kept two months for the history. */
-export const over = (c) => !!(c.once && c.lastDone);
+export const over = (c) => !!((c.once && c.lastDone) || (c.until && c.until < keyOf(new Date())));   // a one-time chore that is done, or a temporary one past its last day
 /** It wants doing today (its day has come, no time later this week was given to it, and it is not over). */
 export const isDue = (c, now = new Date()) => !over(c) && daysLate(c, now) >= 0 && !(c.next && c.next.date > keyOf(now));
 /** "Not now": it waits until that day, and nothing about when it was last done changes. */

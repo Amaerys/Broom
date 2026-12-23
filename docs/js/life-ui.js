@@ -6,6 +6,8 @@ import { pic, iconPicker } from './art.js';
 import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
+import { extraFields } from './extra-ui.js';
+import { checkItem } from './memory-ui.js';
 
 let ctx = null;
 export function initLife(c) { ctx = c; }
@@ -33,7 +35,7 @@ function billRow(b, now) {
   const st = L.billState(b, now);
   const n = L.behind(b, now);
   const all = () => settle(b, true), pay = () => settle(b);
-  const el = h('div', { class: `card lf-bill st-${st.cls}`, 'data-bill': b.id }, h('div', { class: 'row' }, h('span', { class: 'lf-ic' }, pic(b.icon, 28)), h('button', { class: 'grow ch-main lf-open', 'aria-label': `${b.title}: more`, onClick: () => billMenu(b) }, h('span', { class: 'name' }, b.title, b.autopay ? h('span', { class: 'chip tiny-chip' }, 'auto-pay') : null), h('span', { class: 'tiny dim' }, [b.amount ? `${b.amount} SAR` : '', L.EVERY.find(e => e[0] === b.every)?.[1] || `every ${b.every} months`, `due ${dmy(b.due)}`].filter(Boolean).join(' · '))),
+  const el = h('div', { class: `card lf-bill st-${st.cls}`, 'data-bill': b.id }, h('div', { class: 'row' }, h('span', { class: 'lf-ic' }, pic(b.icon, 28)), h('button', { class: 'grow ch-main lf-open', 'aria-label': `${b.title}: more`, onClick: () => billMenu(b) }, h('span', { class: 'name' }, b.title, b.autopay ? h('span', { class: 'chip tiny-chip' }, 'auto-pay') : null), h('span', { class: 'tiny dim' }, [b.amount ? `${b.amount} SAR` : '', L.EVERY.find(e => e[0] === b.every)?.[1] || `every ${b.every} months`, `due ${dmy(b.due)}`, b.until ? `until ${dmy(b.until)}` : '', b.check ? 'to check' : ''].filter(Boolean).join(' · '))),
     b.done ? h('span', { class: 'chip off' }, 'Done') : h('button', { class: `btn sm ${st.cls === 'ok' ? '' : 'primary'}`, onClick: pay }, b.kind === 'renewal' ? 'Renewed ✓' : 'Paid ✓')),
     b.done ? null : n >= 2 ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'ch-status due grow' }, `${n} not ticked since ${dmy(b.due)}`), h('button', { class: 'btn sm', onClick: all }, 'All paid ✓')) : h('div', { class: `ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text));
   onHold(el, () => billMenu(b)); if (!b.done) onSwipe(el, { right: n >= 2 ? all : pay, left: () => billMenu(b) }); return el;
@@ -52,7 +54,7 @@ export function billLine(b, st, pay) {
 export function billMenu(b) {
   const now = new Date(), st = L.billState(b, now), n = L.behind(b, now), ren = b.kind === 'renewal';
   menuSheet({ icon: b.icon, title: b.title, sub: [b.amount ? `${b.amount} SAR` : '', st.text].filter(Boolean).join(' · ') }, b.done ? [] : [{ icon: 'done', label: ren ? 'Renewed' : 'Paid', run: () => settle(b) }, n >= 2 ? { icon: 'done', label: `All ${n} paid`, run: () => settle(b, true) } : null, { icon: 'pen', label: 'Change it', run: () => billSheet(b) }], [
-    b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
+    checkItem('bills', b), b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
     { icon: 'bin', label: 'Delete it', run: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }]);
 }
 export function billSheet(b) {
@@ -62,20 +64,20 @@ export function billSheet(b) {
   if (b?.every && !L.EVERY.some(e => e[0] === b.every)) every.append(h('option', { value: b.every, selected: true }, `Every ${b.every} months`));
   const isPaper = b?.kind === 'renewal' && isNew;
   const amount = h('input', { type: 'number', min: 0, step: 'any', value: b?.amount || '', inputmode: 'decimal', placeholder: 'optional' }), due = h('input', { type: 'date', value: b?.due || (isPaper ? '' : keyOf(now)) }), remind = h('input', { type: 'number', min: 0, max: 365, value: b?.remind ?? 3, inputmode: 'numeric' });
-  const auto = h('input', { type: 'checkbox', checked: !!b?.autopay }), note = h('input', { value: b?.note || '', maxlength: 200, placeholder: 'account name, where to pay…' }), err = h('div', { class: 'ch-err', role: 'alert' });
+  const ex = extraFields(b), auto = h('input', { type: 'checkbox', checked: !!b?.autopay }), note = h('input', { value: b?.note || '', maxlength: 200, placeholder: 'account name, where to pay…' }), err = h('div', { class: 'ch-err', role: 'alert' });
   let box; const save = () => {
     if (!t.value.trim()) { err.textContent = 'Give it a name'; return; } if (!due.value) { err.textContent = isPaper ? 'When does it end?' : 'When is it due next?'; return; }
-    ctx.update(s => L.saveBill(s, { ...(b || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, done: b?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
+    ctx.update(s => L.saveBill(s, { ...(b || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, ...ex.value(), done: b?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
   // a ready-made one asks for one thing: the day (or the end date). The rest is filled in and folded away.
   if (isNew && b?.title) {
     const days = h('div', { class: 'chips lf-days' }), paint = () => days.replaceChildren(...[1, 5, 10, 15, 20, 25, 27, 28].map(n => h('button', { class: `chip${due.value === L.nextOn(n, now) ? ' sel' : ''}`, 'aria-pressed': String(due.value === L.nextOn(n, now)), onClick: () => { due.value = L.nextOn(n, now); paint(); } }, String(n)))); paint(); due.addEventListener('change', paint);
     box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 34), h('h2', { class: 'grow' }, b.title)), isPaper ? null : field('Which day of the month?', days), field(isPaper ? 'It ends on' : 'or the exact date', due), field('Amount in SAR (optional)', amount),
-      h('details', {}, h('summary', { class: 'small lf-more' }, isPaper ? `Reminder ${b.remind} days before · more` : 'More: repeats, reminder, auto-pay'), h('div', { class: 'grid2' }, field('Repeats', every), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically'), field('Note', note)), err,
+      h('details', {}, h('summary', { class: 'small lf-more' }, isPaper ? `Reminder ${b.remind} days before · more` : 'More: repeats, reminder, auto-pay'), h('div', { class: 'grid2' }, field('Repeats', every), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically'), field('Note', note), ex.el), err,
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'))]);
     box.box.classList.add('ch-sheet'); return;
   }
   box = ctx.sheet([h('h2', {}, isNew ? 'New bill or renewal' : b.title), field('Name', t), ic.el, h('div', { class: 'grid2' }, field('Kind', kind), field('Repeats', every)),
-    h('div', { class: 'grid3' }, field('Amount (SAR)', amount), field('Next due', due), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically (remind me to check it went through)'), field('Note', note), err,
+    h('div', { class: 'grid3' }, field('Amount (SAR)', amount), field('Next due', due), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically (remind me to check it went through)'), field('Note', note), ex.el, err,
     !isNew && b.paid?.length ? h('div', { class: 'tiny dim' }, `Paid: ${b.paid.slice(-6).reverse().map(dmy).join(' · ')}`) : null,
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'),
       !isNew ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); box.close(); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);

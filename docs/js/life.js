@@ -1,6 +1,7 @@
 // Bills, renewals and subscriptions. Pure (no DOM). The car moved to Autolime (2.0, 25/11/2026), papers and licence included.
 // Amounts are reminders for you, never payments: Calamansi does not pay anything. Dates are dd/mm/yyyy on screen.
 import { keyOf, fromKey, addDays, startOfDay, uid } from './util.js';
+import { keepExtra } from './extra-ui.js';
 
 const isKey = (v) => /^\d{4}-\d\d-\d\d$/.test(v || '');
 const rec = (o) => Object.values(o || {});
@@ -36,7 +37,7 @@ export function saveBill(s, b, now = new Date()) {
   const every = Math.round(num(b.every, 0, 120, 1));
   const due = isKey(b.due) ? b.due : keyOf(now), dd = +due.slice(8), eom = new Date(+due.slice(0, 4), +due.slice(5, 7), 0).getDate(), day = +b.day > dd && dd === eom && +b.day <= 31 ? Math.round(+b.day) : dd;   // due on the 31st: February's 28 doesn't become its new day
   const bill = { id, title, icon: txt(b.icon, 16) || 'receipt', kind: BILL_KINDS.some(k => k[0] === b.kind) ? b.kind : 'bill', amount: Math.round(num(b.amount, 0, 1e7, 0) * 100) / 100, every,
-    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), at: Date.now() };
+    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), ...keepExtra(b), at: Date.now() };
   return { ...s, bills: { ...(s.bills || {}), [id]: bill } };
 }
 export const updateBill = (s, id, patch) => s.bills?.[id] ? saveBill(s, { ...s.bills[id], ...patch, id }) : s;
@@ -52,7 +53,8 @@ export function behind(b, now = new Date()) { const t = keyOf(now); let n = 0, d
 /** "All paid up to today": one tick for every period that passed while you were away. */
 export function catchUp(s, id, now = new Date()) { const b = s.bills?.[id]; if (!b?.every) return payBill(s, id, now); let d = b.due; const t = keyOf(now); while (d <= t) d = addMonths(d, b.every, b.day); return updateBill(s, id, { due: d, paid: [...(b.paid || []), t] }); }
 /** An auto-pay bill more than a week past went through by itself: show its next date instead of a red "overdue". */
-export function current(b, now = new Date()) { if (!b.autopay || !b.every || b.done) return b; const cut = keyOf(addDays(now, -7)); let d = b.due; while (d < cut) d = addMonths(d, b.every, b.day); return d === b.due ? b : { ...b, due: d }; }
+export function current(b, now = new Date()) { if (b.until && b.due > b.until && !b.done) return { ...b, done: true };   // a temporary one: nothing is due after its last day
+  if (!b.autopay || !b.every || b.done) return b; const cut = keyOf(addDays(now, -7)); let d = b.due; while (d < cut) d = addMonths(d, b.every, b.day); return d === b.due ? b : { ...b, due: d }; }
 /** The 1st … 31st of the month → the next time that day comes round. */
 export function nextOn(day, now = new Date()) { const t = keyOf(now), mk = (i) => { const x = new Date(now.getFullYear(), now.getMonth() + i, 1); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return keyOf(x); }; return mk(0) >= t ? mk(0) : mk(1); }
 export function billState(b, now = new Date()) {
