@@ -19,14 +19,23 @@ export function people(s) {
   return Array.isArray(raw) ? raw.filter(p => p && typeof p.id === 'string' && p.id !== ME && typeof p.name === 'string' && p.name.trim()).slice(0, LIMIT_PEOPLE) : [];
 }
 const setPeople = (s, list) => ({ ...s, settings: { ...(s.settings || {}), house: { ...(s.settings?.house || {}), people: list } } });
+/** Who lived here before: only their names, so that old sums still say whose they are. */
+export const pastPeople = (s) => { const l = s?.settings?.house?.past; return Array.isArray(l) ? l.filter(p => p && typeof p.id === 'string' && typeof p.name === 'string') : []; };
 export function addPerson(s, name, icon = '') {
   const n = txt(name, 24); if (!n) return s;
   const list = people(s); if (list.length >= LIMIT_PEOPLE || list.some(p => p.name.toLowerCase() === n.toLowerCase())) return s;
-  return setPeople(s, [...list, { id: 'p' + uid(), name: n, icon: txt(icon, 8) }]);
+  const was = pastPeople(s).find(p => p.name.toLowerCase() === n.toLowerCase());   // back again: the same person, with the old sums
+  return setPeople(s, [...list, { id: was?.id || 'p' + uid(), name: n, icon: txt(icon, 8) }]);
 }
 export const renamePerson = (s, id, name) => { const n = txt(name, 24); return n ? setPeople(s, people(s).map(p => p.id === id ? { ...p, name: n } : p)) : s; };
 /** Someone moves out: off the list and out of every chore's turns (what they did stays in the history). */
-export const removePerson = (s, id) => C.dropPerson(setPeople(s, people(s).filter(p => p.id !== id)), id);
+export function removePerson(s, id) {
+  const p = people(s).find(x => x.id === id); if (!p) return s; let out = C.dropPerson(setPeople(s, people(s).filter(x => x.id !== id)), id);
+  out = { ...out, settings: { ...out.settings, house: { ...out.settings.house, past: [...pastPeople(s).filter(x => x.id !== id), { id, name: p.name }].slice(-20) } } };
+  for (const x of Object.values(out.supplies || {})) if ((x.turns || []).includes(id)) out = updateSupply(out, x.id, { turns: x.turns.filter(t => t !== id) });
+  for (const b of Object.values(out.bills || {})) if ((b.split || []).includes(id)) out = { ...out, bills: { ...out.bills, [b.id]: { ...b, split: b.split.filter(t => t !== id), payer: b.payer === id ? ME : b.payer, at: Date.now() } } };
+  return out;
+}
 export function nameOf(s, id) { if (id === ME) return 'You'; return people(s).find(p => p.id === id)?.name || 'Someone'; }
 /** "Your turn" / "Bo's turn". */
 export const turnText = (s, c) => { const w = C.whoseTurn(c); return w === ME ? 'Your turn' : `${nameOf(s, w)}'s turn`; };
@@ -50,7 +59,7 @@ export const PRESETS = [
 export function cleanSupply(x) {
   const level = LEVELS.some(l => l[0] === x.level) ? x.level : 'ok';
   return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 16) || 'bottle', level,
-    bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared,
+    bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared, ...(Array.isArray(x.turns) && x.turns.length ? { turns: [...new Set(x.turns.filter(t => typeof t === 'string' && t))].slice(0, 8) } : {}), ...(Array.isArray(x.doneBy) && x.doneBy.length ? { doneBy: x.doneBy.filter(d => Array.isArray(d) && isKey(d[0]) && typeof d[1] === 'string').slice(-24) } : {}),   // turns: who buys it, in this order; doneBy: who did
     lowAt: level !== 'ok' && isKey(x.lowAt) ? x.lowAt : '', ...keepExtra(x), at: Date.now() };   // lowAt: the day it was marked low/out (a buy on or after it stocks it)
 }
 export function addSupply(s, x) {
@@ -74,6 +83,8 @@ const RANK = { out: 0, low: 1, ok: 2 };
 export const supplyList = (s, now = new Date()) => Object.values(s.supplies || {}).filter(x => x && typeof x.name === 'string' && !(x.until && x.until < keyOf(now)))
   .sort((a, b) => RANK[a.level] - RANK[b.level] || (probablyLow(b, now) - probablyLow(a, now)) || a.name.localeCompare(b.name));
 export const needed = (s) => supplyList(s).filter(x => x.level !== 'ok');
+/** What is yours to buy: everything low, less what is another one's turn. */
+export const neededByMe = (s) => needed(s).filter(x => C.myTurn(x));
 
 /** Set how much is left. Low or out is remembered from that day; Citrus and Zest see it in status.json. */
 export function setLevel(s, id, level, now = new Date()) {
@@ -81,9 +92,9 @@ export function setLevel(s, id, level, now = new Date()) {
   return updateSupply(s, id, { level, lowAt: level === 'ok' ? '' : x.level !== 'ok' && x.lowAt ? x.lowAt : keyOf(now) });
 }
 /** Bought: stocked again, and the day goes in its history (how long it lasts). */
-export function markBought(s, id, date = keyOf(new Date())) {
+export function markBought(s, id, date = keyOf(new Date()), who = ME) {
   const x = s.supplies?.[id]; if (!x) return s;
-  return updateSupply(s, id, { level: 'ok', bought: [...(x.bought || []), date], lowAt: '' });
+  return updateSupply(s, id, { level: 'ok', bought: [...(x.bought || []), date], lowAt: '', ...(C.shared(x) ? { doneBy: [...(x.doneBy || []), [date, who]] } : {}) });
 }
 export const removeSupply = (s, id) => deleteSupply(s, id);
 const norm = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, ' ').trim();

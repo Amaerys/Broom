@@ -101,6 +101,15 @@ await press(byText('.mm-needs .ch-open', 'The tap drips')); ok('the repair opens
 await press([...document.querySelectorAll('.sheet-bg')].pop().querySelector('.mn-row')); await wait(300); ok('the visit is planned', S().repairs.r1.status === 'booked' && !!S().repairs.r1.when?.date, JSON.stringify(S().repairs.r1)); ok('and waits for the calendar', S().outbox.some(o => o.meta?.repair === 'r1'));
 await press(byText('.mn-row', 'Write to a technician')); ok('the message is in Arabic', /السلام/.test($('.mm-ar').value)); clean('the message'); await closeAll();
 await press($('#btnAdd')); await press(byText('.mn-tile', 'Thing')); await press(byText('.mm-kinds .mn-tile', 'Fridge')); await press(byText('.mm-sheet .btn', 'Save')); await wait(300); ok('a new thing with its checks', Object.values(S().things).some(t => t.kind === 'fridge' && t.care.length)); await closeAll();
+// shared money
+await tab('home'); await seg('The flat'); clean('The flat'); ok('who gives how much', $$('.mo-line').length >= 1 && /gives|give/.test(text('.mo-line'))); const c0 = Object.keys(S().costs).length;
+await press(byText('.mo-card .btn', 'Add a cost')); clean('a cost'); { const i = $('.mo-amt'); i.value = '30'; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(); ok('it says how much each', /10 SAR each/.test(text('.mo-each')), text('.mo-each')); }
+await press(byText('.mo-usual .chip', 'Gas cylinder')); ok('a usual one is one press', $('.mo-amt').value === '30'); await press(byText('.sheet .btn', 'Save')); await wait(300); ok('saved', Object.keys(S().costs).length === c0 + 1);
+await press(byText('.t-btn', 'Tell the flat')); ok('a message for the group', /I paid 30 SAR for Gas cylinder/.test($('.mm-ar').value), $('.mm-ar')?.value); await press(byText('.mm-sheet .chip', 'العربية')); ok('in Arabic too', /ريال/.test($('.mm-ar').value)); await press(byText('.mm-sheet .chip', 'Where we stand')); clean('the message for the group'); await closeAll();
+for (let i = 0; i < 4 && $('.mo-line'); i++) { await press($('.mo-line .ch-tick')); await wait(30); } ok('one press each and it is even', /Everybody is even/.test(text('.mo-card')));
+await press($('[data-cost=k1] .ch-open')); ok('a cost opens to change', $('.mo-amt').value === '60'); await press(byText('.sheet .chip', 'Not the same')); ok('parts of their own', $$('.mo-parts input').length === 3); await closeAll();
+await tab('life'); await press($('[data-bill=b2] .btn')); ok('a shared bill asks who paid', /Who paid/.test(text('.mm-sheet'))); clean('a shared bill'); await press(byText('.sheet .btn', 'Paid')); await wait(300); ok('it is shared at once', Object.values(S().costs).some(c => c.bill === 'b2' && c.who.length === 3)); await closeAll();
+await tab('home'); await seg('Supplies'); await press($('.ho-sic')); ok('a supply has a menu', !!byText('.mn-tile', 'share it')); clean('a supply’s menu'); await closeAll();
 // a file with facts, through Settings
 await press($("#btnMore")); { const f = $$('#view-more input[type=file]').find(x => /json/.test(x.accept)), blob = { name: 'x.json', text: async () => JSON.stringify({ app: 'calamansi', kind: 'broom-add', contract: 1, title: 'Test facts', things: [{ id: 'ex-1', name: 'Test lamp', kind: 'other', check: 'whose?' }, { id: 'ex-2', name: 'Left out', kind: 'other' }] }) }; Object.defineProperty(f, 'files', { value: [blob], configurable: true }); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(60); }
 ok('its preview has ticks', $$('.tk-row.on').length === 2); clean('the import'); await press($$('.tk-row')[1]); await press(byText('.sheet .btn', 'Put 1 in')); await wait(300); ok('only what was ticked goes in', !!S().things['ex-1'] && !S().things['ex-2']); ok('and it is on the list to check', /whose\?/.test(text('#view-home')));
@@ -110,6 +119,6 @@ await press($('#btnMore')); clean('Settings'); ok('diagnostics start closed', $(
 await press($('#btnSearch')); const q = $('.search input'); q.value = 'bins'; q.dispatchEvent(new Event('input', { bubbles: true })); await wait(); ok('search finds it', /Take the bins out/.test(text('.search .res'))); clean('search');
 await press($('.search .item')); ok('and opens its menu', !!$('.menu-sheet')); await closeAll();
 // everything that was there is still there
-const s = S(); for (const k of ['chores', 'supplies', 'bills', 'things', 'repairs', 'pros', 'notes']) for (const id of Object.keys(before[k])) ok(`${k}.${id} kept`, !!s[k][id]);
+const s = S(); for (const k of ['chores', 'supplies', 'bills', 'things', 'repairs', 'pros', 'notes', 'costs']) for (const id of Object.keys(before[k])) ok(`${k}.${id} kept`, !!s[k][id]);
 ok('saved signs stay as they were saved', s.chores.c1.icon === before.chores.c1.icon);
 done(`walk ${mode} ${process.argv[3] || ''}`);

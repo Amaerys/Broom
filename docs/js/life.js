@@ -37,7 +37,7 @@ export function saveBill(s, b, now = new Date()) {
   const every = Math.round(num(b.every, 0, 120, 1));
   const due = isKey(b.due) ? b.due : keyOf(now), dd = +due.slice(8), eom = new Date(+due.slice(0, 4), +due.slice(5, 7), 0).getDate(), day = +b.day > dd && dd === eom && +b.day <= 31 ? Math.round(+b.day) : dd;   // due on the 31st: February's 28 doesn't become its new day
   const bill = { id, title, icon: txt(b.icon, 16) || 'receipt', kind: BILL_KINDS.some(k => k[0] === b.kind) ? b.kind : 'bill', amount: Math.round(num(b.amount, 0, 1e7, 0) * 100) / 100, every,
-    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), ...keepExtra(b), at: Date.now() };
+    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), ...(Array.isArray(b.split) && b.split.length > 1 ? { split: [...new Set(b.split.filter(x => typeof x === 'string' && x))].slice(0, 9), payer: txt(b.payer, 20) || 'me' } : {}), ...keepExtra(b), at: Date.now() };
   return { ...s, bills: { ...(s.bills || {}), [id]: bill } };
 }
 export const updateBill = (s, id, patch) => s.bills?.[id] ? saveBill(s, { ...s.bills[id], ...patch, id }) : s;
@@ -70,5 +70,5 @@ export function billState(b, now = new Date()) {
 export const billList = (s, now = new Date()) => rec(s.bills).map(b => current(b, now)).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
 /** Bills waiting on you: overdue, or inside their reminder window. */
 export const billsDue = (s, now = new Date()) => billList(s, now).filter(b => !b.done && daysUntil(b.due, now) <= b.remind);
-/** Roughly what the repeating bills cost per month. */
-export const monthly = (s) => Math.round(billList(s).filter(b => !b.done && b.every && b.amount).reduce((t, b) => t + b.amount / b.every, 0));
+/** Roughly what the repeating bills cost you per month: of a shared one only your part. */
+export const monthly = (s) => Math.round(billList(s).filter(b => !b.done && b.every && b.amount).reduce((t, b) => t + b.amount / b.every / (b.split?.includes('me') ? b.split.length : 1), 0));

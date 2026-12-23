@@ -42,7 +42,7 @@ export function buildStatus(s, now = new Date()) {
   const c = CZ.custom(s); D.setTiming(c.day);
   const t = keyOf(now);
   const due = C.dueSoon(s, now), late = due.filter(x => x.c.lastDone && x.late > 0 && !C.stale(x.c, now)), dueToday = due.filter(x => x.late >= 0 || !x.c.lastDone);
-  const bills = L.billsDue(s, now), need = HO.needed(s);
+  const bills = L.billsDue(s, now), need = HO.neededByMe(s);
   const bits = [];
   if (dueToday.length) bits.push(`${plural(dueToday.length, 'chore')} due`);
   if (need.length) bits.push(`${plural(need.length, 'thing')} to buy for the flat`);

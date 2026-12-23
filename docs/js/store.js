@@ -27,6 +27,7 @@ function defaults() {
     repairs: {},              // id -> what broke {title, thing, room, icon, type, date, status: open|booked|unsure|done, danger, when (the visit), fixedAt, by, cost, paidBy, warranty, note, checked, until, check, at}
     pros: {},                 // id -> somebody to call {name, trade, phone, note, at}
     notes: {},                // id -> a note about the flat {title, text, until, check, at}
+    costs: {},                // id -> money shared in the flat (costs.js) {title, icon, date, amount, paidBy, who: [ids], exact, kind: cost|settle, to, bill, supply, note, until, check, at}
     photos: {},               // id -> the record of a photo {of: 'thing:<id>' | 'repair:<id>', kind, file (Drive id), name, date, note, at}; the picture itself is in photos.js
     cars: {},                 // id -> {name, istimara, fahas, insurance (expiry dates), serviceMonths, serviceKm, lastService, lastServiceKm, odo, odoAt, at}
     deleted: {},              // tombstones 'chore:<id>' | 'recipe:<id>' | 'meal:<id>' … -> time, so deletions survive merges
@@ -43,12 +44,12 @@ function defaults() {
 // so a collection added here is cleaned on load and merged record by record.
 export const RECORD_MAPS = {
   chores: 'chore', recipes: 'recipe', meals: 'meal', pantry: 'food', shopping: 'shop', bills: 'bill', cars: 'car', supplies: 'supply',
-  things: 'thing', repairs: 'repair', pros: 'pro', notes: 'note', photos: 'photo',
+  things: 'thing', repairs: 'repair', pros: 'pro', notes: 'note', photos: 'photo', costs: 'cost',
 };
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
 const FIELDS = {
   chores: { title: 's' }, recipes: { title: 's', ingredients: 'a', steps: 'a', tags: 'a' }, meals: { date: 's', slot: 's' }, pantry: { name: 's' }, shopping: { name: 's' }, bills: { title: 's' }, cars: { name: 's' }, supplies: { name: 's', bought: 'a' },
-  things: { name: 's', kind: 's', icon: 's', care: 'a' }, repairs: { title: 's', date: 's', status: 's' }, pros: { name: 's', phone: 's' }, notes: { title: 's', text: 's' }, photos: { of: 's', date: 's' },
+  things: { name: 's', kind: 's', icon: 's', care: 'a' }, repairs: { title: 's', date: 's', status: 's' }, pros: { name: 's', phone: 's' }, notes: { title: 's', text: 's' }, photos: { of: 's', date: 's' }, costs: { title: 's', date: 's', paidBy: 's', who: 'a' },
 };
 const CELL_MAPS = [];                            // id -> dateKey -> cell record
 const NUM_MAPS = ['deleted', 'stamps'];          // key -> number
@@ -72,7 +73,7 @@ export function sanitize(input, report = { fixed: 0, notes: [] }) {
   };
   for (const k of Object.keys(RECORD_MAPS)) mapOf(k, (v, id) => {
     if (!isObj(v)) return undefined;
-    const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name', supplies: 'name', things: 'name', repairs: 'title', pros: 'name', notes: 'title', photos: 'of' }[k];
+    const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name', supplies: 'name', things: 'name', repairs: 'title', pros: 'name', notes: 'title', photos: 'of', costs: 'title' }[k];
     if (NAME && typeof v[NAME] !== 'string' && typeof v[NAME] !== 'number') return undefined;   // nothing to show for a record without a name
     if (k === 'meals' && !/^\d{4}-\d\d-\d\d$/.test(v.date || '')) return undefined;             // a meal belongs to a day
     let r = v;
@@ -85,6 +86,7 @@ export function sanitize(input, report = { fixed: 0, notes: [] }) {
     if (k === 'things' && r.stop != null && !isObj(r.stop)) { if (r === v) r = { ...v }; r.stop = { why: String(r.stop), at: '' }; fix(`${k}.${id}.stop`, false); }   // whatever it was, it stays out of use
     if (k === 'repairs' && !/^\d{4}-\d\d-\d\d$/.test(r.date)) { if (r === v) r = { ...v }; r.date = '2026-01-01'; fix(`${k}.${id}.date`, false); }
     if (k === 'repairs' && r.when != null && !(isObj(r.when) && /^\d{4}-\d\d-\d\d$/.test(r.when.date || ''))) { if (r === v) r = { ...v }; r.when = null; fix(`${k}.${id}.when`, false); }
+    if (k === 'costs') { const n = Number(r.amount); if (!Number.isFinite(n) || n < 0) return undefined; if (typeof r.amount !== 'number') { if (r === v) r = { ...v }; r.amount = n; fix(`${k}.${id}.amount`, false); } }   // a sum without an amount would make every balance wrong
     if (k === 'bills' && r.paid !== undefined && !Array.isArray(r.paid)) { if (r === v) r = { ...v }; r.paid = []; fix(`${k}.${id}.paid`, false); }
     return r;
   });

@@ -69,15 +69,15 @@ function backCard() {
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => { const before = S(); ctx.update(st => C.freshStart(st, { busyOf: ctx.busyOf })); ctx.render(); toast('A fresh start: each on its own day', 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Spread them out'), h('button', { class: 'btn', onClick: () => ctx.go('home', 'chores') }, 'Show me')));
 }
 function suppliesCard() {
-  const need = HO.needed(S()); if (!need.length) return null;
+  const need = HO.neededByMe(S()), theirs = HO.needed(S()).length - need.length; if (!need.length) return null;
   return h('div', { class: 'card', 'data-fold': 'today.supplies', 'data-note': `${need.length} to buy` }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'To buy for the flat', hint('About this list', 'Bought something? Press it and it is stocked again. The list is in Zest’s shopping list too.')), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('home', 'supplies') }, need.length > 8 ? `All ${need.length}` : 'All')),
-    h('div', { class: 'chips td-buy' }, need.slice(0, 8).map(x => h('button', { class: 'chip', 'aria-label': `${x.name}: bought`, onClick: () => HU.bought(x) }, pic(x.icon, 22), `${x.name}${x.level === 'out' ? ' (out)' : ''}`, h('span', { class: 'td-got', 'aria-hidden': 'true' }, '✓')))));
+    h('div', { class: 'chips td-buy' }, need.slice(0, 8).map(x => h('button', { class: 'chip', 'aria-label': `${x.name}: bought`, onClick: () => HU.bought(x) }, pic(x.icon, 22), `${x.name}${x.level === 'out' ? ' (out)' : ''}`, h('span', { class: 'td-got', 'aria-hidden': 'true' }, '✓')))), theirs ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, `${theirs} more ${theirs === 1 ? 'is' : 'are'} a flatmate’s turn`) : null);
 }
 function billsCard() {
   const s = S(), now = new Date(), bills = L.billsDue(s, now); if (!bills.length) return null;
   return h('div', { class: 'card', 'data-fold': 'today.bills', 'data-note': `${bills.length} waiting` }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Bills'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('life', 'bills') }, 'All')),
     bills.slice(0, 4).map(b => { const st = L.behind(b, now) >= 2 ? { cls: 'due', text: `${L.behind(b, now)} not ticked` } : L.billState(b, now); return LU.billLine(b, st,
-      () => { const before = S(); ctx.update(st2 => L.behind(b, now) >= 2 ? L.catchUp(st2, b.id, now) : L.payBill(st2, b.id, now)); ctx.render(); toast(`${b.title} ${b.kind === 'renewal' ? 'renewed' : 'paid'} · next ${fmtDate(fromKey(S().bills[b.id].due))}`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }); }));
+      () => LU.settle(b, L.behind(b, now) >= 2)); }));
 }
 /** Food today, from Zest's status.json: what is planned, the shopping list, protein so far. Tap → Zest. */
 function foodCard() {
@@ -123,7 +123,7 @@ export function renderToday() {
   const make = { flat: fresh ? () => null : flatCard, rescue: rescueCard, day: dayCard, chores: back ? () => null : HU.todayCard, needs: MU.needsCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
   const danger = MM.needs(S(), now).some(x => x.danger), order = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id) || (danger && id === 'needs')); if (danger) order.unshift(...order.splice(order.indexOf('needs'), 1));   // something dangerous stands on top, whatever your order
   const cards = order.map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
-  const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
+  const calm = !fresh && !back && !HU.todayCard() && !HO.neededByMe(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
   const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
   return [head, ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
 }
