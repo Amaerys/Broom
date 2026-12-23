@@ -51,7 +51,7 @@ export function showStoreAlerts({ recovery, persistence, corruptCopy, dismissRec
       tone: 'err',
       title: `Not saved on this device${persistence.since ? ` since ${fmtAt(persistence.since)}` : ''}`,
       text: `${persistence.lastError || 'Saving failed'}. Edits stay only until you close Broom. Sync to Google Drive, or download a backup now, then free some space.`,
-      actions: [['Download backup', () => download(exportJSON(), `citrus-maxima-backup-${new Date().toISOString().slice(0, 10)}.json`), true], ['Settings', openSettings]],
+      actions: [['Download backup', () => download(exportJSON(), `broom-backup-${new Date().toISOString().slice(0, 10)}.json`), true], ['Settings', openSettings]],
     });
   } else if (persistence.ok && full) full.remove();
 }

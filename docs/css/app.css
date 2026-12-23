@@ -1570,5 +1570,5 @@ nav.tabs button.active::after, .cal .day.today::before { width: 9px; height: 9px
 @media (pointer: coarse) and (max-width: 599px) and (max-height: 540px) { nav.tabs { display: none; } }
 
 /* a small "Reconnect" beside the sync dot instead of a banner over every screen */
-#btnReconnect { min-height: 44px; padding: 0 10px; font-size: 13px; color: var(--muted); } #btnReconnect[hidden] { display: none; }
-@media (max-width: 350px) { #btnReconnect { display: none; } }   /* no room: the round arrow does the same */
+/* the button at the top (quiet.js, showTop): signed out, a pill with the word stands where the round arrow was. The same in every Citrus app */
+#btnReconnect { min-height: 44px; padding: 0 14px; font-size: 14px; flex: none; white-space: nowrap; } #btnReconnect[hidden], #btnRefresh[hidden] { display: none; } #btnReconnect:disabled { opacity: .75; }
