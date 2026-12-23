@@ -28,7 +28,7 @@ Google sign-in opens a small window, so the shared Google client needs `https://
 
 ## Development and release
 
-Plain ES modules in `docs/`, no build step. Every push to main goes live through Cloudflare Workers Builds (Worker `broom`, `wrangler.jsonc`).
+Plain ES modules in `docs/`, no build step. Repo: Amaerys/Broom (before 23/12/2026: Calamansi-Food/Calamansi). Every push to main goes live through Cloudflare Workers Builds (Worker `broom`, `wrangler.jsonc`).
 
 ```
 bash test/all.sh      # every test (the browser ones need Playwright)
