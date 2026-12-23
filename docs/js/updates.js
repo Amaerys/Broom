@@ -12,8 +12,9 @@ function ready() {
   if (!touched && !busy()) return go();
   if (!told) { told = true; toast('A new version of Broom is ready', '', { ms: 15000, action: { label: 'Refresh', run: go } }); }
 }
-export async function startUpdates() {
-  const sw = navigator.serviceWorker; if (!sw) return; const had = !!sw.controller; let last = Date.now();
+/** used: a link or a share opened this page and what it brought is on the screen, so a waiting release asks instead of restarting. */
+export async function startUpdates({ used = false } = {}) {
+  const sw = navigator.serviceWorker; if (!sw) return; touched ||= used; const had = !!sw.controller; let last = Date.now();
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { once: true, capture: true, passive: true });
   // the new release may also be let in by the page that was just left (it says so while it goes away): then this one is the old one, and follows
   sw.addEventListener('controllerchange', () => { if (!had) return; if (going || (!touched && !busy())) return location.reload(); told = true; toast('A new version of Broom is ready', '', { ms: 15000, action: { label: 'Refresh', run: () => location.reload() } }); });

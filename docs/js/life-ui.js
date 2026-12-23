@@ -6,6 +6,7 @@ import { pic, iconPicker } from './art.js';
 import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
+import { extraFields } from './extra-ui.js';
 
 let ctx = null;
 export function initLife(c) { ctx = c; }
@@ -62,20 +63,20 @@ export function billSheet(b) {
   if (b?.every && !L.EVERY.some(e => e[0] === b.every)) every.append(h('option', { value: b.every, selected: true }, `Every ${b.every} months`));
   const isPaper = b?.kind === 'renewal' && isNew;
   const amount = h('input', { type: 'number', min: 0, step: 'any', value: b?.amount || '', inputmode: 'decimal', placeholder: 'optional' }), due = h('input', { type: 'date', value: b?.due || (isPaper ? '' : keyOf(now)) }), remind = h('input', { type: 'number', min: 0, max: 365, value: b?.remind ?? 3, inputmode: 'numeric' });
-  const auto = h('input', { type: 'checkbox', checked: !!b?.autopay }), note = h('input', { value: b?.note || '', maxlength: 200, placeholder: 'account name, where to pay…' }), err = h('div', { class: 'ch-err', role: 'alert' });
+  const ex = extraFields(b), auto = h('input', { type: 'checkbox', checked: !!b?.autopay }), note = h('input', { value: b?.note || '', maxlength: 200, placeholder: 'account name, where to pay…' }), err = h('div', { class: 'ch-err', role: 'alert' });
   let box; const save = () => {
     if (!t.value.trim()) { err.textContent = 'Give it a name'; return; } if (!due.value) { err.textContent = isPaper ? 'When does it end?' : 'When is it due next?'; return; }
-    ctx.update(s => L.saveBill(s, { ...(b || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, done: b?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
+    ctx.update(s => L.saveBill(s, { ...(b || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, ...ex.value(), done: b?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
   // a ready-made one asks for one thing: the day (or the end date). The rest is filled in and folded away.
   if (isNew && b?.title) {
     const days = h('div', { class: 'chips lf-days' }), paint = () => days.replaceChildren(...[1, 5, 10, 15, 20, 25, 27, 28].map(n => h('button', { class: `chip${due.value === L.nextOn(n, now) ? ' sel' : ''}`, 'aria-pressed': String(due.value === L.nextOn(n, now)), onClick: () => { due.value = L.nextOn(n, now); paint(); } }, String(n)))); paint(); due.addEventListener('change', paint);
     box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 34), h('h2', { class: 'grow' }, b.title)), isPaper ? null : field('Which day of the month?', days), field(isPaper ? 'It ends on' : 'or the exact date', due), field('Amount in SAR (optional)', amount),
-      h('details', {}, h('summary', { class: 'small lf-more' }, isPaper ? `Reminder ${b.remind} days before · more` : 'More: repeats, reminder, auto-pay'), h('div', { class: 'grid2' }, field('Repeats', every), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically'), field('Note', note)), err,
+      h('details', {}, h('summary', { class: 'small lf-more' }, isPaper ? `Reminder ${b.remind} days before · more` : 'More: repeats, reminder, auto-pay'), h('div', { class: 'grid2' }, field('Repeats', every), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically'), field('Note', note), ex.el), err,
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'))]);
     box.box.classList.add('ch-sheet'); return;
   }
   box = ctx.sheet([h('h2', {}, isNew ? 'New bill or renewal' : b.title), field('Name', t), ic.el, h('div', { class: 'grid2' }, field('Kind', kind), field('Repeats', every)),
-    h('div', { class: 'grid3' }, field('Amount (SAR)', amount), field('Next due', due), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically (remind me to check it went through)'), field('Note', note), err,
+    h('div', { class: 'grid3' }, field('Amount (SAR)', amount), field('Next due', due), field('Remind (days before)', remind)), h('label', { class: 'kt-flag' }, auto, ' Paid automatically (remind me to check it went through)'), field('Note', note), ex.el, err,
     !isNew && b.paid?.length ? h('div', { class: 'tiny dim' }, `Paid: ${b.paid.slice(-6).reverse().map(dmy).join(' · ')}`) : null,
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'),
       !isNew ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); box.close(); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);

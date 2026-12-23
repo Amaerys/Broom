@@ -19,15 +19,16 @@ export const waitingWhy = () => (typeof navigator !== 'undefined' && navigator.o
  * Put a chore slot in the calendar. → { next, how } where how is 'cal' (created now) or 'queued' (waits in the outbox).
  * next carries eventId (created) or key (queued: the outbox op id, which the flush also stamps on the event).
  */
-export async function place(c, slot) {
+export const placeVisit = (r, slot) => place(r, slot, { meta: { repair: r.id }, words: 'A visit you planned in Broom.' });
+export async function place(c, slot, { meta = null, words = 'Planned by Broom around your shifts.' } = {}) {
   const s = store.get(), calendarId = s.settings?.planCalendarId || s.settings?.calendarIds?.[0] || 'primary', d = fromKey(slot.key), k = key();
-  const payload = { title: c.title, start: atMin(d, slot.start), end: atMin(d, slot.end), description: 'Planned by Broom around your shifts.', tag: 'chore', reminders: reminders(s) };
+  const payload = { title: c.title, start: atMin(d, slot.start), end: atMin(d, slot.end), description: words, tag: 'chore', reminders: reminders(s) };
   const next = { date: slot.key, start: slot.start, mins: slot.end - slot.start, calendarId, key: k, eventId: '' };
   if (live()) {
     try { const ev = await G.createEvent(calendarId, { ...payload, key: k }); return { next: { ...next, eventId: ev?.id || '', calendarId: ev?.calendarId || calendarId }, how: 'cal' }; }
     catch (e) { if (!(e.network || /expired|not signed/i.test(e.message || ''))) return { next, how: 'local', error: e.message || 'calendar error' }; }
   }
-  setOutbox(o => [...o, { type: 'create', calendarId, payload, meta: { chore: c.id }, id: k, at: Date.now() }]);
+  setOutbox(o => [...o, { type: 'create', calendarId, payload, meta: meta || { chore: c.id }, id: k, at: Date.now() }]);
   return { next, how: 'queued' };
 }
 

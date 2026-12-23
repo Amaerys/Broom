@@ -493,6 +493,17 @@ export async function listBackups(root) {
 }
 export async function readBackup(id) { return readJsonFile({ id }); }
 
+/** A picture into photos/<kind>/ in Broom's own folder. → { id, name } */
+export async function uploadPhoto(root, kind, name, blob, props = {}) {
+  const dir = await childDir(await childDir(await meDir(root), 'photos'), kind), boundary = 'calamansi' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const meta = { name, parents: [dir], mimeType: blob.type || 'image/jpeg', appProperties: { calamansi: kind, ...props } };
+  const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${meta.mimeType}\r\n\r\n`, blob, `\r\n--${boundary}--`]);
+  const r = await gfetch(`${UPLOAD}/files?uploadType=multipart&fields=id,name`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body }); stats.bytesUp += blob.size || 0; return r;
+}
+export async function photoBlob(id, type = 'image/jpeg') { return new Blob([await downloadFile(id)], { type }); }
+/** To Drive's bin: it can be brought back for 30 days. */
+export async function binPhoto(id) { await trash(id); }
+
 // ════════════════════════════════════════ scan & repair the whole My Apps tree
 /** Walk My Apps and report what's out of place: twin folders, twin files, stray old roots. Read-only. */
 /** Check Calamansi's own Drive folder for duplicates. The folder is found by its tag (wherever Citrus has put it); only when nothing

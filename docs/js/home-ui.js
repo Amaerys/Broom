@@ -13,10 +13,13 @@ import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
 import { recall, keep } from './keep.js';
+import { extraFields } from './extra-ui.js';
+import * as MU from './memory-ui.js';
+import * as MM from './memory.js';
 
 let ctx = null, seg = '', swept = null;   // swept: the chore just ticked, so its card plays the sweep once
 export function initHome(c) { ctx = c; seg = recall('home.seg', 'chores', v => SEGS.some(([id]) => id === v)); }
-const SEGS = [['chores', 'Chores'], ['supplies', 'Supplies'], ['flat', 'The flat']];
+const SEGS = [['chores', 'Chores'], ['supplies', 'Supplies'], ['things', 'Things'], ['flat', 'The flat']];
 /** Deep links: ?do=supplies, ?do=flat. */
 export function homePart(p) { if (SEGS.some(([id]) => id === p)) seg = keep('home.seg', p); }
 const S = () => ctx.S();
@@ -118,16 +121,16 @@ export function editSheet(c, { room = '' } = {}) {
   // where it is (guessed from the name until you say), once or again and again, a day it waits for, a note
   let where = c?.room || room, once = !!c?.once; const s0 = S(), rm = h('select', { 'aria-label': 'Room', onChange: () => { where = rm.value; } }), rmDraw = () => { const g = RM.guessRoom(S(), t.value), gn = RM.roomOf(S(), g)?.name; rm.replaceChildren(h('option', { value: '', selected: !where }, gn ? `${gn} (from the name)` : 'No room'), ...RM.rooms(s0).map(r => h('option', { value: r.id, selected: where === r.id }, r.name))); }; rmDraw();
   const from = h('input', { type: 'date', value: c?.snooze || '', min: today, 'aria-label': 'Not before' }), note = h('textarea', { rows: 2, maxlength: 400, value: c?.note || '', placeholder: 'how, with what, where it is kept', 'aria-label': 'Note' });
-  const evField = field('Repeat every (days)', ev), onceSeg = h('div', { class: 'seg' }), onceDraw = () => { onceSeg.replaceChildren(...[[false, 'Again and again'], [true, 'Just once']].map(([v, l]) => h('button', { type: 'button', class: once === v ? 'active' : '', 'aria-pressed': String(once === v), onClick: () => { once = v; onceDraw(); } }, l))); evField.hidden = once; }; onceDraw();
+  const ex = extraFields(c), evField = field('Repeat every (days)', ev), onceSeg = h('div', { class: 'seg' }), onceDraw = () => { onceSeg.replaceChildren(...[[false, 'Again and again'], [true, 'Just once']].map(([v, l]) => h('button', { type: 'button', class: once === v ? 'active' : '', 'aria-pressed': String(once === v), onClick: () => { once = v; onceDraw(); } }, l))); evField.hidden = once; }; onceDraw();
   const save = h('button', { class: 'btn primary grow', onClick: () => {
-    const v = { id: c?.id, title: t.value, icon: ic.value(), room: where, once, snooze: from.value, note: note.value, every: once ? 365 : ev.value, mins: mn.value, lastDone: once ? '' : ld.value, turns: turns.length === 1 && turns[0] === 'me' ? [] : turns }, bad = C.validate(v, S());
+    const v = { id: c?.id, title: t.value, icon: ic.value(), room: where, once, snooze: from.value, note: note.value, every: once ? 365 : ev.value, mins: mn.value, lastDone: once ? '' : ld.value, turns: turns.length === 1 && turns[0] === 'me' ? [] : turns, ...ex.value() }, bad = C.validate(v, S());
     const hard = [bad.title, bad.every, bad.mins, bad.lastDone].filter(Boolean);
     if (hard.length) { err.textContent = hard.join(' · '); return; }
     if (bad.dup && !dupOk) { err.textContent = `${bad.dup}. Tap again to add it anyway.`; dupOk = true; save.textContent = 'Save anyway'; return; }
     ctx.update(s => c ? C.updateChore(s, c.id, v) : C.addChore(s, v)); box.close(); ctx.render(); } }, 'Save');
   t.addEventListener('input', () => { rmDraw(); dupOk = false; save.textContent = 'Save'; err.textContent = ''; });
   const box = ctx.sheet([h('h2', {}, c ? 'Edit chore' : 'New chore'), field('Name', t), onceSeg, h('div', { class: 'grid2 ch-two' }, evField, field('Takes (minutes)', mn)), turnField,
-    h('details', { open: c ? '' : null }, h('summary', { class: 'small lf-more' }, 'More: room, picture, last done, note'), field('Room', rm), ic.el, h('div', { class: 'grid2' }, field('Last done', ld), field('Not before', from)), field('Note', note)), err,
+    h('details', { open: c ? '' : null }, h('summary', { class: 'small lf-more' }, 'More: room, picture, last done, note'), field('Room', rm), ic.el, h('div', { class: 'grid2' }, field('Last done', ld), field('Not before', from)), field('Note', note), ex.el), err,
     h('div', { class: 'row wrap sh-foot' }, save,
       c ? h('button', { class: 'btn danger', onClick: async () => { const prev = S().chores?.[c.id], n = prev?.next; ctx.update(s => C.deleteChore(s, c.id)); box.close(); ctx.render(); const r = n ? await CAL.remove(n) : '';
         toast(`${c.title} deleted${r ? ` · ${sayRemoved(r).replace('Old time', 'its plan')}` : ''}`, '', { action: { label: 'Undo', run: () => { ctx.update(s => ctx.revert(s, 'chores', 'chore', c.id, { ...prev, next: null })); ctx.render(); } } }); } }, 'Delete') : null)]);
@@ -179,9 +182,9 @@ export function choreRow(c, { after = null } = {}) {
 }
 
 export function renderHome() {
-  const sup = HO.needed(S()).length;
-  const head = [h('h1', {}, 'Home'), h('div', { class: 'seg ho-seg', role: 'tablist' }, SEGS.map(([id, l]) => h('button', { class: seg === id ? 'active' : '', role: 'tab', 'aria-selected': String(seg === id), onClick: () => { seg = keep('home.seg', id); ctx.render(); window.scrollTo(0, 0); } }, l, id === 'supplies' && sup ? h('span', { class: 'ho-count' }, String(sup)) : null)))];
-  return [...head, ...(seg === 'supplies' ? suppliesView() : seg === 'flat' ? flatView() : choresView())];
+  const sup = HO.needed(S()).length, bad = MM.openRepairs(S()).length;
+  const head = [h('h1', {}, 'Home'), h('div', { class: 'seg ho-seg', role: 'tablist' }, SEGS.map(([id, l]) => h('button', { class: seg === id ? 'active' : '', role: 'tab', 'aria-selected': String(seg === id), onClick: () => { seg = keep('home.seg', id); ctx.render(); window.scrollTo(0, 0); } }, l, (id === 'supplies' && sup) || (id === 'things' && bad) ? h('span', { class: 'ho-count' }, String(id === 'things' ? bad : sup)) : null)))];
+  return [...head, ...(seg === 'supplies' ? suppliesView() : seg === 'things' ? MU.thingsView() : seg === 'flat' ? flatView() : choresView())];
 }
 function choresView() {
   const now = new Date(), list = C.choreList(S(), now), have = new Set(list.map(c => c.title.toLowerCase()));
@@ -221,12 +224,12 @@ export const planFor = (id) => { const c = S().chores?.[id]; if (c) planSheet(c)
 // ───────────────────────── Supplies (1.5)
 export function supplySheet(x) {
   const n = h('input', { value: x?.name || '', placeholder: 'e.g. Dish soap', maxlength: 40 }), ic = iconPicker('supply', x?.icon || 'bottle');
-  const shared = h('input', { type: 'checkbox', checked: x ? !!x.shared : HO.people(S()).length > 0 });
+  const ex = extraFields(x), shared = h('input', { type: 'checkbox', checked: x ? !!x.shared : HO.people(S()).length > 0 });
   const box = ctx.sheet([h('h2', {}, x ? 'Edit supply' : 'New supply'), field('Name', n), ic.el,
-    h('label', { class: 'row ho-check' }, shared, h('span', {}, 'Shared with the flat')),
+    h('label', { class: 'row ho-check' }, shared, h('span', {}, 'Shared with the flat')), h('details', { open: x?.until || x?.check ? '' : null }, h('summary', { class: 'small lf-more' }, 'Temporary, to check'), ex.el),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => {
       if (!n.value.trim()) { n.focus(); return; }
-      ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value(), shared: shared.checked }) : HO.addSupply(s, { name: n.value, icon: ic.value(), shared: shared.checked })); box.close(); ctx.render(); } }, 'Save'),
+      ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value(), shared: shared.checked, ...ex.value() }) : HO.addSupply(s, { name: n.value, icon: ic.value(), shared: shared.checked, ...ex.value() })); box.close(); ctx.render(); } }, 'Save'),
       x ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removeSupply(s, x.id)); box.close(); ctx.render(); toast(`${x.name} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);
   box.box.classList.add('ch-sheet'); typeIn(n, box.box.querySelector('.btn.primary'));
 }

@@ -20,6 +20,9 @@ import * as TU from './today-ui.js';
 import * as FU from './flat-ui.js';
 import * as RU from './rescue-ui.js';
 import * as RM from './rooms.js';
+import * as M from './memory.js';
+import * as MU from './memory-ui.js';
+import * as PH from './photos.js';
 import { initMenu, menuSheet } from './menu.js';
 import { foldable } from './fold.js';
 import { closeHints, hint } from './hint.js';
@@ -74,15 +77,15 @@ async function boot() {
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
-    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff };
-  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub);
+    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther };
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
   const coming = G.takeRedirect().catch(e => ({ ok: false, message: e.message })); renderSync();   // back from Google? Its answer leaves the address at once; the app opens meanwhile
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
-  coming.finally(() => setTimeout(startUpdates, 700));   // never a restart while Google's answer is being exchanged, nor before a link (?do=…) has opened its sheet
+  coming.finally(() => setTimeout(() => startUpdates({ used: !!rt.linked }), 700));   // never a restart while Google's answer is being exchanged, nor before a link (?do=…) has opened its sheet
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); if (G.isSignedIn()) restoreFromCitrus(); });
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)
@@ -131,7 +134,7 @@ function undoTo(before) { store.replaceState(before, { bump: true, exact: S() })
 /** Citrus's planned blocks for Broom on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'], rescue: ['today', 'rescue'] };
+const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'], rescue: ['today', 'rescue'], things: ['home', 'things'], wrong: ['home', 'things'], open: ['today'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -146,8 +149,10 @@ function handleIncoming() {
     const target = DO[action] || DO[location.hash.replace('#', '')] || null;
     if (q.toString()) history.replaceState(null, '', location.pathname + (target ? `#${target[0]}` : location.hash || '#today'));
     if (!target) return;
-    rt.handled = true; go(target[0], target[1]);
+    rt.handled = true; rt.linked = !!DO[action]; go(target[0], target[1]);
     if (target[0] === 'home' && target[1] === 'new') setTimeout(() => HU.editSheet(null), 300);
+    if (action === 'wrong') setTimeout(() => MU.troubleSheet(), 200);
+    if (action === 'open') setTimeout(() => openById(String(q.get('id') || '')), 200);
     if (action === 'rescue') setTimeout(() => RU.running() ? RU.openRun() : RU.planSheet(String(q.get('mode') || 'quick')), 200);
   } catch (e) { console.warn('incoming', e); }
 }
@@ -169,6 +174,11 @@ function backBar() {
   const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=calamansi`] : ['Opus', `${MANDARIN_URL}?from=calamansi`];
   return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromMandarin = false; try { sessionStorage.removeItem('calamansi.fromCitrus'); } catch {} render(); } }, '✕'));
 }
+
+/** ?do=open&id=chore-<id> (or thing, repair, bill, supply): straight to that one thing. */
+function openById(ref) { const [, kind, id] = /^(chore|thing|repair|bill|supply)-(.+)$/.exec(ref) || [], s = S(), coll = { chore: 'chores', thing: 'things', repair: 'repairs', bill: 'bills', supply: 'supplies' }[kind], x = coll && s[coll]?.[id]; if (!x) return toast('That is no longer in Broom'); MU.openItem(coll, x); }
+/** What the flat's memory does not open itself. */
+function openOther(coll, x) { if (coll === 'bills') LU.billMenu(L.current(x)); else if (coll === 'chores') HU.choreMenu(x); else if (coll === 'supplies') HU.supplySheet(x); }
 
 const VIEWS = ['today', 'home', 'life', 'more'];
 const VIEW_NAMES = { today: 'Today', home: 'Home', life: 'Bills', more: 'Settings' };
@@ -213,8 +223,8 @@ function render() {
 function foldCard(c) { if (c.classList.contains('can-fold')) return; const t = c.querySelector('.title'), name = c.dataset.name || (t ? [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(' ').trim() : '') || 'Card'; foldable(c, c.dataset.fold, name, { note: c.dataset.note || '', shut: c.dataset.shut === '1' }); }
 /** The "+" beside the tabs: everything you can add, wherever you are. */
 function addMenu() {
-  menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }],
-    [{ icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'people', label: 'Flatmate', run: () => go('home', 'flat') }]);
+  menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }, { icon: 'box', label: 'Thing', run: () => MU.pickKind() }],
+    [{ icon: 'wrench', label: 'Something’s wrong', run: () => MU.troubleSheet() }, { icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'phone', label: 'Somebody to call', run: () => MU.proEdit(null) }, { icon: 'note', label: 'Note about the flat', run: () => MU.noteEdit(null) }, { icon: 'people', label: 'Flatmate', run: () => go('home', 'flat') }]);
 }
 function crashCard(e) {
   return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
@@ -320,6 +330,7 @@ async function refreshAll(manual, { full = false } = {}) {
     ]);
     // 3. queued calendar writes, unsaved local changes
     await step('outbox', flushOutbox);
+    await step('photos', flushPhotos);
     if (rt.saveDirty) await step('save', saveStateNow);
     // 4. remember where we are in the feed — only when everything worked, so a failed step is retried next time
     if (!problems.length && newToken) {
@@ -448,6 +459,7 @@ async function flushOutboxOnce() {
         let ev = op.tried ? await G.findEventByKey(op.calendarId, op.id, addDays(payload.start, -1), addDays(payload.end, 1)).catch(() => null) : null;
         if (!ev) { store.update(s => ({ ...s, outbox: (s.outbox || []).map(o => o.id === op.id ? { ...o, tried: true } : o) }), { silent: true, remote: false }); ev = await G.createEvent(op.calendarId, payload); }
         // the chore it belongs to remembers the event, so moving it, ticking it early or deleting it later removes it
+        const rid = op.meta?.repair; if (rid && ev?.id) store.update(s => s.repairs?.[rid]?.when?.key === op.id ? M.patch(s, 'repairs', rid, { when: { ...s.repairs[rid].when, eventId: ev.id, calendarId: op.calendarId } }) : s, { silent: true });
         const cid = op.meta?.chore; if (cid && ev?.id) store.update(s => s.chores?.[cid]?.next?.key === op.id ? C.updateChore(s, cid, { next: { ...s.chores[cid].next, eventId: ev.id, calendarId: op.calendarId } }) : s, { silent: true });
       } else if (op.type === 'delete') await G.deleteEvent(op.calendarId, op.eventId);
       done.add(op.id);
@@ -455,6 +467,29 @@ async function flushOutboxOnce() {
   }
   store.update(s => ({ ...s, outbox: (s.outbox || []).filter(op => !done.has(op.id)) }), { silent: true, remote: false });
 }
+
+// ---------------- photos ----------------
+/** Pick or take a picture for a thing or a repair: shrunk, kept on this device at once, on Drive at the next sync. → its record, or null */
+function takePhoto(of, kind = 'thing') {
+  return new Promise((resolve) => {
+    const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
+    inp.addEventListener('cancel', () => { inp.remove(); resolve(null); });
+    inp.addEventListener('change', async () => {
+      const f = inp.files?.[0]; inp.remove(); if (!f) return resolve(null);
+      try { const blob = await PH.shrink(f), rec = PH.newRecord(of, kind); await PH.putLocal(rec.id, blob); store.update(s => M.save(s, 'photos', rec)); toast(`Photo kept${G.isSignedIn() ? '' : ' on this device, on Drive once you sign in'}`, 'ok'); resolve(rec); flushPhotos().catch(e => console.warn('photos', e.message)); }
+      catch (e) { toast(`Couldn’t keep that photo: ${e.message}`, 'err'); resolve(null); }
+    });
+    document.body.append(inp); inp.click();
+  });
+}
+let photoFlight = null;
+function flushPhotos() {
+  if (!G.isSignedIn() || !rt.online) return Promise.resolve(0);
+  return photoFlight ||= PH.flush(S(), (kind, name, blob, props) => G.uploadPhoto(S().settings.driveFolder, kind, name, blob, props), (id, file) => store.update(s => M.patch(s, 'photos', id, { file }))).finally(() => { photoFlight = null; });
+}
+const photoUrl = (p) => PH.urlOf(p, G.isSignedIn() ? (id) => G.photoBlob(id) : null);
+/** The picture goes to Drive's bin a little later, so that Undo still finds it. */
+function binPhoto(p) { setTimeout(() => { if (S().photos?.[p.id]) return; PH.dropLocal(p.id); const f = p.file; if (f && G.isSignedIn()) G.binPhoto(f).catch(() => {}); }, 8000); }
 
 // ---------------- sheets ----------------
 const topSheet = () => [...document.querySelectorAll('.sheet-bg, body > .search')].pop() || null;
@@ -516,8 +551,12 @@ function openSearch() {
   for (const x of HO.supplyList(s)) all.push({ icon: x.icon, name: x.name, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
   for (const b of L.billList(s)) all.push({ icon: b.icon, name: b.title, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => LU.billMenu(b) });
   for (const r of RM.rooms(s)) all.push({ icon: RM.kindOf(r.kind)[2], name: r.name, sub: 'room', open: () => FU.roomSheet(r.id) });
+  for (const t of M.list(s, 'things')) all.push({ icon: t.icon, name: t.name, sub: ['thing', t.where, RM.roomOf(s, M.roomFor(s, t))?.name, t.brand, t.model, t.serial, t.note].filter(Boolean).join(' · '), open: () => MU.thingSheet(t.id) });
+  for (const r of M.list(s, 'repairs')) all.push({ icon: r.icon, name: r.title, sub: ['repair', s.things?.[r.thing]?.name, r.by, r.note].filter(Boolean).join(' · '), open: () => MU.repairSheet(r.id) });
+  for (const p of M.pros(s)) all.push({ icon: 'phone', name: p.name, sub: ['to call', p.trade, p.note].filter(Boolean).join(' · '), open: () => MU.proEdit(p) });
+  for (const n of M.list(s, 'notes')) all.push({ icon: 'note', name: n.title, sub: `note · ${n.text}`, open: () => MU.noteEdit(n) });
   for (const p of HO.people(s)) all.push({ icon: 'person', name: p.name, sub: 'flatmate', open: () => go('home', 'flat') });
-  all.push({ icon: 'bolt', name: 'Rescue', sub: 'ten minutes clean tidy guests', open: () => RU.planSheet('quick') }, { icon: 'gear', name: 'Settings', sub: 'look backup google customise', open: () => show('more') }, { icon: 'plate', name: 'Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { icon: 'car', name: 'Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
+  all.push({ icon: 'wrench', name: 'Something’s wrong', sub: 'broken leak shock gas smell fire technician emergency', open: () => MU.troubleSheet() }, { icon: 'bolt', name: 'Rescue', sub: 'ten minutes clean tidy guests', open: () => RU.planSheet('quick') }, { icon: 'gear', name: 'Settings', sub: 'look backup google customise', open: () => show('more') }, { icon: 'plate', name: 'Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { icon: 'car', name: 'Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
   let sel = 0, hits = [];
   const list = h('div', { class: 'res' });
   const paint = (q) => {
@@ -525,7 +564,7 @@ function openSearch() {
     hits = qq ? all.filter(x => x.name.toLowerCase().includes(qq) || x.sub.toLowerCase().includes(qq)).slice(0, 30) : all.slice(0, 12); sel = 0;
     list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, pic(x.icon, 26), h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, x.sub.slice(0, 90))))) : [h('div', { class: 'empty small' }, 'Nothing found')]));
   };
-  const inp = h('input', { type: 'search', placeholder: 'Search chores, supplies, bills', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
+  const inp = h('input', { type: 'search', placeholder: 'Search everything at home', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); [...list.children].forEach((c, i) => c.classList.toggle('hl', i === sel)); list.children[sel]?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
     else if (e.key === 'Enter' && hits[sel]) { box.remove(); hits[sel].open(); }
   } });
@@ -538,7 +577,7 @@ async function backupsSheet() {
   let list = [];
   try { list = await G.listBackups(S().settings.driveFolder); } catch (e) { return toast(e.message, 'err'); }
   const { close } = sheet([h('h2', {}, 'Restore a daily backup'),
-    h('p', { class: 'small muted' }, 'Broom keeps one snapshot of your chores, supplies, flat and bills per day on Drive (its backups folder, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
+    h('p', { class: 'small muted' }, 'Broom keeps one snapshot of your chores, supplies, flat, repairs and bills per day on Drive (its backups folder, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
     list.length ? h('div', { class: 'list' }, ...list.map(b => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, b.name.replace(/^state-|\.json$/g, '')), h('div', { class: 'meta' }, `${Math.max(1, Math.round(b.size / 1024))} KB`)),
       h('button', { class: 'btn sm', onClick: async () => { try { const j = await G.readBackup(b.id); close(); restoreSheet(j, { source: `Drive backup ${b.name}` }); } catch (e) { toast(e.message, 'err'); } } }, 'Restore')))) : h('div', { class: 'muted small' }, 'No backups yet — the first is made after today\'s sync.')]);
 }
@@ -641,7 +680,7 @@ function diagnosticsCard() {
     ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Citrus plan', rt.hub.plan ? `read ${rt.hub.plan.at ? new Date(rt.hub.plan.at).toLocaleString('en-GB') : ''}` : 'not read yet'],
     ['Published to the hub', rt.publishedAt ? `status.json at ${new Date(rt.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'not yet this session'],
-    ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills`],
+    ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills · ${n('things')} things · ${n('repairs')} repairs · ${n('photos')} photos`],
     ['From Zest / Vehicular', `${rt.hub.zest ? 'Zest read' : 'Zest not read yet'} · ${rt.hub.autolime ? 'Vehicular read' : 'Vehicular not read yet'}`],
     ['Taken over from Citrus', s.migrated ? (s.migrated.from === 'skipped' ? 'skipped' : `${new Date(s.migrated.at).toLocaleDateString('en-GB')} · ${MIG.describe(s.migrated.counts || {})}`) : 'not yet'],
     ['Queued calendar writes', String((s.outbox || []).length)],
@@ -708,9 +747,9 @@ const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.l
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();
   const { close } = sheet([h('h2', {}, 'Erase Broom on this device?'),
-    h('p', { class: 'small' }, `This removes Broom's data from this browser only: chores, supplies, flatmates, bills, settings and the interface choice (${ownKeys().length} saved items).`),
+    h('p', { class: 'small' }, `This removes Broom's data from this browser only: chores, supplies, flatmates, things, repairs, photos, bills, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, 'Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, 'Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); PH.wipe().finally(() => location.reload()); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 function toggleRow(label, on, cb) {
   const t = h('button', { class: `toggle ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onClick: () => { on = !on; t.classList.toggle('on', on); t.setAttribute('aria-checked', on ? 'true' : 'false'); cb(on); } });

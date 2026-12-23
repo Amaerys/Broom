@@ -12,8 +12,10 @@ let ctx = null; const S = () => ctx.S(), plural = (n, w) => `${n} ${w}${n === 1 
 export function initFlat(c) { ctx = c; }
 const el = (svg) => { const s = h('span', { class: 'fl-wrap' }); s.innerHTML = svg; return s; };
 /** Things in a room that are out of use or need a look (the flat's memory fills this in). */
-let brokenIn = () => []; export const setBroken = (fn) => { brokenIn = fn; };
-let extra = () => []; export const setRoomExtra = (fn) => { extra = fn; };
+let brokenIn = () => [];
+export const setBroken = (fn) => { brokenIn = fn; };
+let extra = () => [];
+export const setRoomExtra = (fn) => { extra = fn; };
 
 export function flatCard() {
   const s = S(), now = new Date(), at = FA.timeOfDay(now), list = RM.rooms(s), rows = FA.layout(list.length), st = new Map(list.map(r => [r.id, { ...RM.roomState(s, r.id, now), broken: brokenIn(r.id) }]));

@@ -8,6 +8,7 @@ import * as CZ from './custom.js';
 import * as D from './day.js';
 import * as R from './roster.js';
 import * as HO from './house.js';
+import * as M from './memory.js';
 
 export const SITE_URL = 'https://broom.citrusgrove.dev/';
 export const CONTRACT = 2;
@@ -30,7 +31,11 @@ export function buildDates(s, now = new Date()) {
     if (b.done || (b.autopay && b.every && b.every < 6)) continue; let d = b.due, n = 0;
     while (d <= max && n < 3) { if (d >= t) { out.push({ id: `bill-${b.id}-${d}`.slice(0, 60), title: `${b.title}${b.kind === 'renewal' ? ': renew' : ' due'}`.slice(0, 60), date: d, kind: b.kind === 'renewal' ? 'renewal' : 'bill', lead: b.remind, url: `${SITE_URL}?do=bills` }); n++; } if (!b.every) break; d = L.addMonths(d, b.every, b.day); }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).slice(0, 40);
+  for (const x of M.things(s, now)) {   // checks with a date (monthly and longer ones only), and when a warranty ends
+    for (const c of x.care || []) { if (x.stop || c.every < 60) continue; const st = M.careState(c, now); if (st.due && st.due >= t && st.due <= max) out.push({ id: `care-${x.id}-${c.id}-${st.due}`.slice(0, 60), title: `${c.title}: ${x.name}`.slice(0, 60), date: st.due, kind: 'care', lead: 1, url: `${SITE_URL}?do=open&id=thing-${encodeURIComponent(x.id)}` }); }
+    if (x.warranty && x.warranty >= t && x.warranty <= max) out.push({ id: `warranty-${x.id}`.slice(0, 60), title: `${x.name}: warranty ends`.slice(0, 60), date: x.warranty, kind: 'warranty', lead: 30, url: `${SITE_URL}?do=open&id=thing-${encodeURIComponent(x.id)}` });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).slice(0, 60);
 }
 /** status.json for Citrus (HUB.md v2). */
 export function buildStatus(s, now = new Date()) {
@@ -42,9 +47,10 @@ export function buildStatus(s, now = new Date()) {
   if (dueToday.length) bits.push(`${plural(dueToday.length, 'chore')} due`);
   if (need.length) bits.push(`${plural(need.length, 'thing')} to buy for the flat`);
   const papers = bills.filter(b => b.kind === 'renewal').length; if (bills.length - papers) bits.push(`${plural(bills.length - papers, 'bill')} due`); if (papers) bits.push(`${plural(papers, 'renewal')} to start`);
+  const flat = M.needs(s, now), stops = flat.filter(x => x.danger); if (stops.length) bits.unshift(stops[0].title); const care = flat.filter(x => x.kind === 'care').length; if (care) bits.push(`${plural(care, 'check')} for the flat`);
   if (!bits.length) bits.push(Object.keys(s.chores || {}).length || Object.keys(s.bills || {}).length ? 'home on track' : 'nothing set up yet');
 
-  const pending = [];
+  const pending = stops.slice(0, 2).map(x => x.title);
   for (const x of late.slice(0, 4)) pending.push(`${x.c.title}: ${plural(x.late, 'day')} overdue`);
   if (need.length) pending.push(`${plural(need.length, 'household item')} to buy: ${need.slice(0, 3).map(x => x.name.toLowerCase()).join(', ')}`);
   for (const b of bills.slice(0, 3)) pending.push(`${b.title}: ${L.billState(b, now).text.toLowerCase()}`);
@@ -64,11 +70,11 @@ export function buildStatus(s, now = new Date()) {
   const next = nextChore ? { title: nextChore.title, icon: 'chore', minutes: nextChore.mins } : null;
   const base = SITE_URL;
   const actions = [
-    { id: 'today', label: 'Today at home', url: `${base}#today`, icon: 'chore' },
     { id: 'rescue', label: 'Ten-minute rescue', url: `${base}?do=rescue`, icon: 'chore', minutes: 10 },
     { id: 'chores', label: 'Chores', url: `${base}?do=chores`, icon: 'chore', minutes: 2 },
     { id: 'supplies', label: 'Household supplies', url: `${base}?do=supplies`, icon: 'supply', minutes: 1 },
-    { id: 'flat', label: 'The flat', url: `${base}?do=flat`, icon: 'people', minutes: 2 },
+    { id: 'wrong', label: 'Something’s wrong', url: `${base}?do=wrong`, icon: 'chore', minutes: 1 },
+    { id: 'things', label: 'Things and repairs', url: `${base}?do=things`, icon: 'chore', minutes: 2 },
     { id: 'bills', label: 'Bills', url: `${base}?do=bills`, icon: 'bill', minutes: 2 },
   ];
   return {
@@ -83,6 +89,8 @@ export function buildStatus(s, now = new Date()) {
       // household supplies to buy (names only; never flatmates' names): Zest puts them on its shopping list
       supplies: { need: need.slice(0, 12).map(x => ({ name: x.name, level: x.level, since: x.lowAt || t })) },
       bills: bills.slice(0, 5).map(b => ({ title: b.title, due: b.due, ...(b.amount ? { amount: b.amount } : {}) })),
+      repairs: M.openRepairs(s).slice(0, 5).map(r => ({ title: r.title, since: r.date, ...(r.when ? { visit: { date: r.when.date, start: hm(r.when.start) } } : {}) })),
+      opens: ['bill', 'chore', 'thing', 'repair', 'supply'],   // ?do=open&id=<kind>-<id>
       roster: R.has() ? R.updatedAt() : null,
     },
   };

@@ -3,6 +3,7 @@
 // Supplies are their own records (state.supplies). Since 2.0 the shopping list is Zest's: a supply marked low or out is published in
 // status.json (extra.supplies.need) for Zest to put on its list, and what Zest reports bought (extra.shopping.bought) stocks it again.
 // Calamansi never shares names or anything else about flatmates outside your own Drive.
+import { keepExtra } from './extra-ui.js';
 import { keyOf, fromKey, startOfDay } from './util.js';
 import * as C from './chores.js';
 
@@ -50,7 +51,7 @@ export function cleanSupply(x) {
   const level = LEVELS.some(l => l[0] === x.level) ? x.level : 'ok';
   return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 16) || 'bottle', level,
     bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared,
-    lowAt: level !== 'ok' && isKey(x.lowAt) ? x.lowAt : '', at: Date.now() };   // lowAt: the day it was marked low/out (a buy on or after it stocks it)
+    lowAt: level !== 'ok' && isKey(x.lowAt) ? x.lowAt : '', ...keepExtra(x), at: Date.now() };   // lowAt: the day it was marked low/out (a buy on or after it stocks it)
 }
 export function addSupply(s, x) {
   const c = cleanSupply(x); if (!c.name) return s;
@@ -70,7 +71,7 @@ export const sinceBought = (x, now = new Date()) => x.bought?.length ? Math.roun
 /** Still marked "got it" but it has been about as long as it usually lasts. */
 export function probablyLow(x, now = new Date()) { const u = usualDays(x), d = sinceBought(x, now); return x.level === 'ok' && u != null && d != null && d >= Math.round(u * 0.85); }
 const RANK = { out: 0, low: 1, ok: 2 };
-export const supplyList = (s, now = new Date()) => Object.values(s.supplies || {}).filter(x => x && typeof x.name === 'string')
+export const supplyList = (s, now = new Date()) => Object.values(s.supplies || {}).filter(x => x && typeof x.name === 'string' && !(x.until && x.until < keyOf(now)))
   .sort((a, b) => RANK[a.level] - RANK[b.level] || (probablyLow(b, now) - probablyLow(a, now)) || a.name.localeCompare(b.name));
 export const needed = (s) => supplyList(s).filter(x => x.level !== 'ok');
 

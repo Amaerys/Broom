@@ -13,6 +13,8 @@ import { pic, plain } from './art.js';
 import { hint } from './hint.js';
 import { flatCard } from './flat-ui.js';
 import { rescueCard } from './rescue-ui.js';
+import * as MU from './memory-ui.js';
+import * as MM from './memory.js';
 
 let ctx = null;
 export function initToday(c) { ctx = c; }
@@ -51,7 +53,7 @@ const planText = (c, now) => c.next ? (c.next.date === keyOf(now) ? 'today' : da
 /** Until two chores and one date are in, Today starts with them instead of an empty floor. */
 let started = 0;   // stays up for this visit once touched, so it doesn't vanish under your thumb
 function startCards() {
-  const s = S(), now = new Date(), nc = Object.values(s.chores || {}), nb = Object.values(s.bills || {}); if (!started && (nc.length || nb.length)) return []; started = 1;
+  const s = S(), now = new Date(), nc = Object.values(s.chores || {}), nb = Object.values(s.bills || {}); if (!started && (nc.length || nb.length || Object.keys(s.things || {}).length || Object.keys(s.repairs || {}).length)) return []; started = 1;
   const pick = (c) => { const have = nc.find(x => x.title.toLowerCase() === c.title.toLowerCase());
     return h('button', { class: `st-row${have ? ' on' : ''}`, 'aria-pressed': String(!!have), onClick: () => { const before = S(); ctx.update(st => have ? C.deleteChore(st, have.id) : C.addPlanned(st, c, { busyOf: ctx.busyOf })); ctx.render(); if (have) toast(`${c.title} taken off`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } },
       h('span', { class: 'st-ic' }, pic(c.icon, 30)), h('span', { class: 'grow' }, h('b', {}, c.title), h('span', { class: 'tiny dim' }, have ? `first time: ${planText(have, now)}` : `${c.mins} min · every ${c.every} days`)), h('span', { class: 'st-add', 'aria-hidden': 'true' }, have ? '✓' : '+')); };
@@ -108,7 +110,7 @@ function actionsCard() {
 /** The two apps food and the car moved to: a quiet line, not cards. */
 const elsewhere = () => h('div', { class: 'td-else small muted' }, 'Food is in ', h('a', { href: OT.zestLink('today') }, 'Zest'), ', the car in ', h('a', { href: OT.autolimeLink('dash') }, 'Vehicular'), '.');
 /** One column on a phone; from 1100 px two that fill evenly, in your order, the picture of the flat first on the left. */
-const WEIGHT = { 'today.flat': 9, 'today.chores': 6, 'today.rescue': 5, 'today.bills': 4 };
+const WEIGHT = { 'today.flat': 9, 'today.chores': 6, 'today.rescue': 5, 'today.bills': 4, 'today.needs': 5 };
 function arrange(cards) {
   if (cards.length < 2 || !matchMedia('(min-width: 1100px)').matches) return h('div', { class: 'td-cards' }, cards);
   const cols = [h('div', { class: 'td-col' }), h('div', { class: 'td-col' })], sum = [0, 0]; for (const c of cards) { const i = sum[0] <= sum[1] ? 0 : 1; cols[i].append(c); sum[i] += WEIGHT[c.dataset.fold || String(c.dataset.card || '').split('.').slice(0, 2).join('.')] || 3; }
@@ -118,9 +120,9 @@ export function renderToday() {
   const now = new Date(), c = CZ.custom(S());
   const start = startCards(), fresh = start.length > 0, back = fresh ? null : backCard();
   const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`));
-  const make = { flat: fresh ? () => null : flatCard, rescue: rescueCard, day: dayCard, chores: back ? () => null : HU.todayCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
+  const make = { flat: fresh ? () => null : flatCard, rescue: rescueCard, day: dayCard, chores: back ? () => null : HU.todayCard, needs: MU.needsCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
   const cards = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id)).map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
-  const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length;
+  const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
   const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
   return [head, ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
 }
