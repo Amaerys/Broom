@@ -204,6 +204,8 @@ export function thingsView() {
   if (old.length) out.push(h('div', { class: 'card', 'data-fold': 'things.old', 'data-shut': '1', 'data-note': String(old.length) }, h('div', { class: 'title' }, 'Over'), old.map(x => h('button', { class: 'mm-note', onClick: () => x.care ? thingEdit(x) : noteEdit(x) }, h('b', {}, x.name || x.title), h('small', {}, `until ${dmy(x.until)}`)))));
   return out;
 }
+/** A menu row for something with a question on it (a bill, a chore). */
+export const checkItem = (coll, x) => x.check ? { icon: 'question', label: 'It is right as it is', meta: `To check: ${x.check}`, run: () => undoable(s => ({ ...s, [coll]: { ...s[coll], [x.id]: { ...s[coll][x.id], check: '', at: Date.now() } } }), 'Checked') } : null;
 /** Open anything by its collection (search, the check list). */
 export function openItem(coll, x) { ({ things: () => thingSheet(x.id), repairs: () => repairSheet(x.id), pros: () => proEdit(x), notes: () => noteEdit(x) })[coll]?.() ?? ctx.openOther?.(coll, x); }
 

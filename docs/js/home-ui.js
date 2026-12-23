@@ -163,6 +163,7 @@ function hands(el, c, after = null) { onHold(el, () => choreMenu(c, after)); onS
 export function choreMenu(c, after = null) {
   const cur = S().chores?.[c.id]; if (!cur) return; c = cur; const st = status(c), sh = C.shared(c), who = C.whoseTurn(c), now = new Date(), yest = keyOf(addDays(now, -1)), run = (fn) => { fn(); ctx.render(); after?.(); };
   menuSheet({ icon: c.icon, title: c.title, sub: st.text }, [{ icon: 'done', label: 'Done', run: () => run(() => done(c, sh ? 'me' : null)) }, { icon: 'hourglass', label: 'Not now', run: () => notNow(c, after) }, { icon: 'calendar', label: c.next ? 'Move it' : 'Find a time', run: () => planSheet(c) }], [
+    MU.checkItem('chores', c),
     { icon: 'clock', label: 'It was yesterday', run: () => run(() => { const before = S(); ctx.update(s => C.markDone(s, c.id, yest, sh ? 'me' : null)); toast(`${c.title}: done yesterday`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }) },
     ...HO.people(S()).filter(p => (c.turns || []).includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} did it`, run: () => run(() => done(c, p.id)) })),
     c.next ? { icon: 'cross', label: 'Take the planned time away', run: async () => { const old = c.next; ctx.update(s => C.updateChore(s, c.id, { next: null })); ctx.render(); const g = await CAL.remove(old); toast(`No time planned${g ? ` · ${sayRemoved(g)}` : ''}`); after?.(); } } : null,

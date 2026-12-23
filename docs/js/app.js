@@ -23,6 +23,8 @@ import * as RM from './rooms.js';
 import * as M from './memory.js';
 import * as MU from './memory-ui.js';
 import * as PH from './photos.js';
+import { takeSheet, initTake } from './take-ui.js';
+import { isAdd } from './take.js';
 import { initMenu, menuSheet } from './menu.js';
 import { foldable } from './fold.js';
 import { closeHints, hint } from './hint.js';
@@ -78,7 +80,7 @@ async function boot() {
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
     planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther };
-  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
@@ -717,7 +719,7 @@ function renderMore() {
   out.push(h('div', { class: 'card', 'data-fold': 'set.backup' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onClick: downloadBackup }, 'Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, 'Restore or import')); })(),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } if (isAdd(j)) return takeSheet(j); restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, 'Restore or import')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, 'Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, 'Bring chores over from Citrus') : null,
       oldCopyButton(),

@@ -7,6 +7,7 @@ import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
 import { extraFields } from './extra-ui.js';
+import { checkItem } from './memory-ui.js';
 
 let ctx = null;
 export function initLife(c) { ctx = c; }
@@ -34,7 +35,7 @@ function billRow(b, now) {
   const st = L.billState(b, now);
   const n = L.behind(b, now);
   const all = () => settle(b, true), pay = () => settle(b);
-  const el = h('div', { class: `card lf-bill st-${st.cls}`, 'data-bill': b.id }, h('div', { class: 'row' }, h('span', { class: 'lf-ic' }, pic(b.icon, 28)), h('button', { class: 'grow ch-main lf-open', 'aria-label': `${b.title}: more`, onClick: () => billMenu(b) }, h('span', { class: 'name' }, b.title, b.autopay ? h('span', { class: 'chip tiny-chip' }, 'auto-pay') : null), h('span', { class: 'tiny dim' }, [b.amount ? `${b.amount} SAR` : '', L.EVERY.find(e => e[0] === b.every)?.[1] || `every ${b.every} months`, `due ${dmy(b.due)}`].filter(Boolean).join(' · '))),
+  const el = h('div', { class: `card lf-bill st-${st.cls}`, 'data-bill': b.id }, h('div', { class: 'row' }, h('span', { class: 'lf-ic' }, pic(b.icon, 28)), h('button', { class: 'grow ch-main lf-open', 'aria-label': `${b.title}: more`, onClick: () => billMenu(b) }, h('span', { class: 'name' }, b.title, b.autopay ? h('span', { class: 'chip tiny-chip' }, 'auto-pay') : null), h('span', { class: 'tiny dim' }, [b.amount ? `${b.amount} SAR` : '', L.EVERY.find(e => e[0] === b.every)?.[1] || `every ${b.every} months`, `due ${dmy(b.due)}`, b.until ? `until ${dmy(b.until)}` : '', b.check ? 'to check' : ''].filter(Boolean).join(' · '))),
     b.done ? h('span', { class: 'chip off' }, 'Done') : h('button', { class: `btn sm ${st.cls === 'ok' ? '' : 'primary'}`, onClick: pay }, b.kind === 'renewal' ? 'Renewed ✓' : 'Paid ✓')),
     b.done ? null : n >= 2 ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'ch-status due grow' }, `${n} not ticked since ${dmy(b.due)}`), h('button', { class: 'btn sm', onClick: all }, 'All paid ✓')) : h('div', { class: `ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text));
   onHold(el, () => billMenu(b)); if (!b.done) onSwipe(el, { right: n >= 2 ? all : pay, left: () => billMenu(b) }); return el;
@@ -53,7 +54,7 @@ export function billLine(b, st, pay) {
 export function billMenu(b) {
   const now = new Date(), st = L.billState(b, now), n = L.behind(b, now), ren = b.kind === 'renewal';
   menuSheet({ icon: b.icon, title: b.title, sub: [b.amount ? `${b.amount} SAR` : '', st.text].filter(Boolean).join(' · ') }, b.done ? [] : [{ icon: 'done', label: ren ? 'Renewed' : 'Paid', run: () => settle(b) }, n >= 2 ? { icon: 'done', label: `All ${n} paid`, run: () => settle(b, true) } : null, { icon: 'pen', label: 'Change it', run: () => billSheet(b) }], [
-    b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
+    checkItem('bills', b), b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
     { icon: 'bin', label: 'Delete it', run: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }]);
 }
 export function billSheet(b) {
