@@ -115,6 +115,12 @@ for (let i = 0; i < 4 && $('.mo-line'); i++) { await press($('.mo-line .ch-tick'
 await press($('[data-cost=k1] .ch-open')); ok('a cost opens to change', $('.mo-amt').value === '60'); await press(byText('.sheet .chip', 'Not the same')); ok('parts of their own', $$('.mo-parts input').length === 3); await closeAll();
 await tab('life'); await press($('[data-bill=b2] .btn')); ok('a shared bill asks who paid', /Who paid/.test(text('.mm-sheet'))); clean('a shared bill'); await press(byText('.sheet .btn', 'Paid')); await wait(300); ok('it is shared at once', Object.values(S().costs).some(c => c.bill === 'b2' && c.who.length === 3)); await closeAll();
 await tab('home'); await seg('Supplies'); await press($('.ho-sic')); ok('a supply has a menu', !!byText('.mn-tile', 'share it')); clean('a supply’s menu'); await closeAll();
+// the logo plays, the name goes home
+{
+  const lp = (x) => $(`.topbar [data-lp=${x}]`), view = () => $('nav.tabs button.active')?.dataset.view;
+  await tab('life'); await press(lp('logo')); ok('the logo stays on the page', view() === 'life'); await press(lp('name')); ok('the name opens Today', view() === 'today');
+  ok('one brand for each width', $$('[data-lp=logo] svg').length === 2 && $$('[data-lp=name]').every(b => b.type === 'button' && b.getAttribute('aria-label'))); await tab('home');
+}
 // lists, coming up, the machine
 await seg('The flat'); await press($('[data-list=list-away]')); clean('a list'); const li0 = $$('.li-item').length; ok('a ready-made list', li0 >= 8); await press($('.li-item')); ok('a tick stays', $$('.li-item.on').length === 1 && !!S().lists['list-away']); await closeAll();
 await tab('today'); ok('a begun list shows on Today', /Going away/.test(text('[data-card="today.lists"]'))); await press($('[data-card="today.lists"] .li-row')); await press(byText('.sheet .btn', 'Start over')); await closeAll(); ok('and goes when you start over', !$('[data-card="today.lists"]'));
