@@ -9,6 +9,7 @@ import * as D from './day.js';
 import * as R from './roster.js';
 import * as HO from './house.js';
 import * as M from './memory.js';
+import * as OB from './onebox.js';
 
 export const SITE_URL = 'https://broom.citrusgrove.dev/';
 export const CONTRACT = 2;
@@ -42,7 +43,7 @@ export function buildStatus(s, now = new Date()) {
   const c = CZ.custom(s); D.setTiming(c.day);
   const t = keyOf(now);
   const due = C.dueSoon(s, now), late = due.filter(x => x.c.lastDone && x.late > 0 && !C.stale(x.c, now)), dueToday = due.filter(x => x.late >= 0 || !x.c.lastDone);
-  const bills = L.billsDue(s, now), need = HO.needed(s);
+  const bills = L.billsDue(s, now), need = HO.neededByMe(s);
   const bits = [];
   if (dueToday.length) bits.push(`${plural(dueToday.length, 'chore')} due`);
   if (need.length) bits.push(`${plural(need.length, 'thing')} to buy for the flat`);
@@ -90,6 +91,7 @@ export function buildStatus(s, now = new Date()) {
       supplies: { need: need.slice(0, 12).map(x => ({ name: x.name, level: x.level, since: x.lowAt || t })) },
       bills: bills.slice(0, 5).map(b => ({ title: b.title, due: b.due, ...(b.amount ? { amount: b.amount } : {}) })),
       repairs: M.openRepairs(s).slice(0, 5).map(r => ({ title: r.title, since: r.date, ...(r.when ? { visit: { date: r.when.date, start: hm(r.when.start) } } : {}) })),
+      outbox: OB.report(s, now),   // always there, also when empty: Citrus only sends what `accepts` names
       opens: ['bill', 'chore', 'thing', 'repair', 'supply'],   // ?do=open&id=<kind>-<id>
       roster: R.has() ? R.updatedAt() : null,
     },

@@ -23,6 +23,10 @@ import * as RM from './rooms.js';
 import * as M from './memory.js';
 import * as MU from './memory-ui.js';
 import * as PH from './photos.js';
+import * as MO from './money-ui.js';
+import * as OB from './onebox.js';
+import { initOnebox, linkSheet } from './onebox-ui.js';
+import * as CO from './costs.js';
 import { takeSheet, initTake } from './take-ui.js';
 import { isAdd } from './take.js';
 import { initMenu, menuSheet } from './menu.js';
@@ -33,7 +37,7 @@ import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -80,7 +84,7 @@ async function boot() {
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
     planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther };
-  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); MO.initMoney(sub); initOnebox(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
@@ -136,7 +140,7 @@ function undoTo(before) { store.replaceState(before, { bump: true, exact: S() })
 /** Citrus's planned blocks for Broom on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'], rescue: ['today', 'rescue'], things: ['home', 'things'], wrong: ['home', 'things'], open: ['today'] };
+const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'], rescue: ['today', 'rescue'], things: ['home', 'things'], wrong: ['home', 'things'], open: ['today'], money: ['home', 'flat'], cost: ['home', 'flat'], take: ['today'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -148,6 +152,7 @@ function handleIncoming() {
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('calamansi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('calamansi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin') rt.fromMandarin = true;
+    const item = action === 'take' ? OB.fromLink(location.hash) : null;
     const target = DO[action] || DO[location.hash.replace('#', '')] || null;
     if (q.toString()) history.replaceState(null, '', location.pathname + (target ? `#${target[0]}` : location.hash || '#today'));
     if (!target) return;
@@ -155,6 +160,8 @@ function handleIncoming() {
     if (target[0] === 'home' && target[1] === 'new') setTimeout(() => HU.editSheet(null), 300);
     if (action === 'wrong') setTimeout(() => MU.troubleSheet(), 200);
     if (action === 'open') setTimeout(() => openById(String(q.get('id') || '')), 200);
+    if (action === 'take') setTimeout(() => linkSheet(item, (rt.hub.box || []).includes(item?.id)), 200);
+    if (action === 'cost') setTimeout(() => MO.costSheet(null), 200);
     if (action === 'rescue') setTimeout(() => RU.running() ? RU.openRun() : RU.planSheet(String(q.get('mode') || 'quick')), 200);
   } catch (e) { console.warn('incoming', e); }
 }
@@ -178,9 +185,10 @@ function backBar() {
 }
 
 /** ?do=open&id=chore-<id> (or thing, repair, bill, supply): straight to that one thing. */
-function openById(ref) { const [, kind, id] = /^(chore|thing|repair|bill|supply)-(.+)$/.exec(ref) || [], s = S(), coll = { chore: 'chores', thing: 'things', repair: 'repairs', bill: 'bills', supply: 'supplies' }[kind], x = coll && s[coll]?.[id]; if (!x) return toast('That is no longer in Broom'); MU.openItem(coll, x); }
+function openById(ref) { const [, kind, id] = /^(chore|thing|repair|bill|supply|cost)-(.+)$/.exec(ref) || [], s = S(), named = { chore: 'chores', thing: 'things', repair: 'repairs', bill: 'bills', supply: 'supplies', cost: 'costs' }[kind]; let coll = named && s[named]?.[id] ? named : '', x = coll && s[coll][id]; if (!x) { coll = ['chores', 'bills', 'things', 'repairs', 'supplies', 'costs', 'pros', 'notes'].find(c => s[c]?.[ref]); x = coll && s[coll][ref]; }   // Citrus sends the bare id
+  if (!x) return toast('That is no longer in Broom'); MU.openItem(coll, x); }
 /** What the flat's memory does not open itself. */
-function openOther(coll, x) { if (coll === 'bills') LU.billMenu(L.current(x)); else if (coll === 'chores') HU.choreMenu(x); else if (coll === 'supplies') HU.supplySheet(x); }
+function openOther(coll, x) { if (coll === 'bills') LU.billMenu(L.current(x)); else if (coll === 'chores') HU.choreMenu(x); else if (coll === 'supplies') HU.supplyMenu(x); else if (coll === 'costs') MO.costSheet(x); }
 
 const VIEWS = ['today', 'home', 'life', 'more'];
 const VIEW_NAMES = { today: 'Today', home: 'Home', life: 'Bills', more: 'Settings' };
@@ -225,8 +233,8 @@ function render() {
 function foldCard(c) { if (c.classList.contains('can-fold')) return; const t = c.querySelector('.title'), name = c.dataset.name || (t ? [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(' ').trim() : '') || 'Card'; foldable(c, c.dataset.fold, name, { note: c.dataset.note || '', shut: c.dataset.shut === '1' }); }
 /** The "+" beside the tabs: everything you can add, wherever you are. */
 function addMenu() {
-  menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }, { icon: 'box', label: 'Thing', run: () => MU.pickKind() }],
-    [{ icon: 'wrench', label: 'Something’s wrong', run: () => MU.troubleSheet() }, { icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'phone', label: 'Somebody to call', run: () => MU.proEdit(null) }, { icon: 'note', label: 'Note about the flat', run: () => MU.noteEdit(null) }, { icon: 'people', label: 'Flatmate', run: () => go('home', 'flat') }]);
+  menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }, { icon: 'box', label: 'Thing', run: () => MU.pickKind() }, { icon: 'coins', label: 'Shared cost', run: () => MO.costSheet(null) }, { icon: 'people', label: 'Flatmate', run: () => HU.personSheet(null) }],
+    [{ icon: 'wrench', label: 'Something’s wrong', run: () => MU.troubleSheet() }, { icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'phone', label: 'Somebody to call', run: () => MU.proEdit(null) }, { icon: 'note', label: 'Note about the flat', run: () => MU.noteEdit(null) }]);
 }
 function crashCard(e) {
   return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
@@ -362,7 +370,7 @@ function classifyChanges(changes, w) {
     const par = c.parents || [];
     if (par.includes(w.me) && c.name === 'state.json' && (c.props?.rev || '') !== G.seenStateRev()) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
-    if (w.citrus && par.includes(w.citrus) && c.name === 'plan.json') plan.hub = true;
+    if (w.citrus && par.includes(w.citrus) && (c.name === 'plan.json' || c.name === 'outbox.json')) plan.hub = true;
     if ((w.zest && par.includes(w.zest)) || (w.autolime && par.includes(w.autolime))) { if (c.name === 'status.json') plan.hub = true; }
     if (par.includes(w.hub) && c.mimeType === 'application/vnd.google-apps.folder' && (c.name === 'mandarin' || c.name === 'citrus') && c.id !== w.mandarin && c.id !== w.citrus) return null;   // a folder Broom reads appeared: full pass
     const tag = c.mimeType === 'application/vnd.google-apps.folder' && !c.trashed && !c.removed ? c.props?.citrusApp : '';
@@ -379,8 +387,9 @@ function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.
  *  food and car cards on Today; what Zest bought stocks your supplies) and, until the chores are taken over, Citrus's state (once). Read only. */
 async function syncHub({ full = false } = {}) {
   const root = S().settings.driveFolder;
-  const [sh, pl, zs, al] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null),
-    G.readOtherFile(root, 'zest', 'status.json').catch(() => null), G.readOtherFile(root, 'autolime', 'status.json').catch(() => null)]);
+  const [sh, pl, zs, al, bx] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null),
+    G.readOtherFile(root, 'zest', 'status.json').catch(() => null), G.readOtherFile(root, 'autolime', 'status.json').catch(() => null), G.readOtherFile(root, 'citrus', 'outbox.json').catch(() => null)]);
+  takeBox(bx?.data);
   rt.hub.zest = OT.cleanStatus(zs?.data, 'zest'); rt.hub.autolime = OT.cleanStatus(al?.data, 'autolime');
   const got = rt.hub.zest?.shopping?.bought || [];
   if (got.length && HO.needed(S()).length) { const r = HO.boughtFrom(S(), got); if (r.stocked.length) { const before = S(); store.update(() => r.state); toast(`Bought in Zest, stocked here: ${r.stocked.join(', ')}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } }); } }
@@ -396,6 +405,11 @@ async function syncHub({ full = false } = {}) {
 }
 // Taking over the chores from Citrus: offered once, with an Undo and a copy kept on Drive before it runs
 let migrationOffered = false;
+/** Lines typed in Citrus's one box: in at once, because he said yes there. What fits nothing waits on Today. */
+function takeBox(file) {
+  if (!file) return; rt.hub.box = (Array.isArray(file.items) ? file.items : []).filter(x => x?.to === 'calamansi').map(x => String(x.id)).slice(0, 200);
+  const before = S(), r = OB.takeAll(before, file); if (r.s === before) return; store.update(() => r.s); if (r.said.length) toast(`From Citrus: ${r.said.slice(0, 3).join(' · ')}${r.said.length > 3 ? ` and ${r.said.length - 3} more` : ''}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } });
+}
 function offerMigration(citrus, source) {
   const { counts } = MIG.homePart(citrus); if (!counts.chores) { if (source !== 'Citrus on Drive') toast(`No chores in ${source}`); return; } if (migrationOffered) return;
   migrationOffered = true;
@@ -557,6 +571,7 @@ function openSearch() {
   for (const r of M.list(s, 'repairs')) all.push({ icon: r.icon, name: r.title, sub: ['repair', s.things?.[r.thing]?.name, r.by, r.note].filter(Boolean).join(' · '), open: () => MU.repairSheet(r.id) });
   for (const p of M.pros(s)) all.push({ icon: 'phone', name: p.name, sub: ['to call', p.trade, p.note].filter(Boolean).join(' · '), open: () => MU.proEdit(p) });
   for (const n of M.list(s, 'notes')) all.push({ icon: 'note', name: n.title, sub: `note · ${n.text}`, open: () => MU.noteEdit(n) });
+  for (const x of CO.costList(s)) all.push({ icon: x.icon, name: x.title, sub: `shared cost · ${CO.sar(CO.hal(x.amount))} SAR · ${fmtDate(fromKey(x.date))}`, open: () => MO.costSheet(x) });
   for (const p of HO.people(s)) all.push({ icon: 'person', name: p.name, sub: 'flatmate', open: () => go('home', 'flat') });
   all.push({ icon: 'wrench', name: 'Something’s wrong', sub: 'broken leak shock gas smell fire technician emergency', open: () => MU.troubleSheet() }, { icon: 'bolt', name: 'Rescue', sub: 'ten minutes clean tidy guests', open: () => RU.planSheet('quick') }, { icon: 'gear', name: 'Settings', sub: 'look backup google customise', open: () => show('more') }, { icon: 'plate', name: 'Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { icon: 'car', name: 'Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
   let sel = 0, hits = [];
@@ -682,7 +697,7 @@ function diagnosticsCard() {
     ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Citrus plan', rt.hub.plan ? `read ${rt.hub.plan.at ? new Date(rt.hub.plan.at).toLocaleString('en-GB') : ''}` : 'not read yet'],
     ['Published to the hub', rt.publishedAt ? `status.json at ${new Date(rt.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'not yet this session'],
-    ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills · ${n('things')} things · ${n('repairs')} repairs · ${n('photos')} photos`],
+    ['Your data', `${n('chores')} chores · ${n('supplies')} supplies · ${HO.people(s).length} flatmates · ${n('bills')} bills · ${n('things')} things · ${n('repairs')} repairs · ${n('photos')} photos · ${n('costs')} shared costs`],
     ['From Zest / Vehicular', `${rt.hub.zest ? 'Zest read' : 'Zest not read yet'} · ${rt.hub.autolime ? 'Vehicular read' : 'Vehicular not read yet'}`],
     ['Taken over from Citrus', s.migrated ? (s.migrated.from === 'skipped' ? 'skipped' : `${new Date(s.migrated.at).toLocaleDateString('en-GB')} · ${MIG.describe(s.migrated.counts || {})}`) : 'not yet'],
     ['Queued calendar writes', String((s.outbox || []).length)],

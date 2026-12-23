@@ -16,6 +16,7 @@ import { recall, keep } from './keep.js';
 import { extraFields } from './extra-ui.js';
 import * as MU from './memory-ui.js';
 import * as MM from './memory.js';
+import * as MO from './money-ui.js';
 
 let ctx = null, seg = '', swept = null;   // swept: the chore just ticked, so its card plays the sweep once
 export function initHome(c) { ctx = c; seg = recall('home.seg', 'chores', v => SEGS.some(([id]) => id === v)); }
@@ -225,23 +226,23 @@ export const planFor = (id) => { const c = S().chores?.[id]; if (c) planSheet(c)
 // ───────────────────────── Supplies (1.5)
 export function supplySheet(x) {
   const n = h('input', { value: x?.name || '', placeholder: 'e.g. Dish soap', maxlength: 40 }), ic = iconPicker('supply', x?.icon || 'bottle');
-  const ex = extraFields(x), shared = h('input', { type: 'checkbox', checked: x ? !!x.shared : HO.people(S()).length > 0 });
+  const turns = HO.people(S()).length ? MO.whoPicker(x?.turns || [], { numbered: true }) : null, ex = extraFields(x), shared = h('input', { type: 'checkbox', checked: x ? !!x.shared : HO.people(S()).length > 0 });
   const box = ctx.sheet([h('h2', {}, x ? 'Edit supply' : 'New supply'), field('Name', n), ic.el,
-    h('label', { class: 'row ho-check' }, shared, h('span', {}, 'Shared with the flat')), h('details', { open: x?.until || x?.check ? '' : null }, h('summary', { class: 'small lf-more' }, 'Temporary, to check'), ex.el),
+    h('label', { class: 'row ho-check' }, shared, h('span', {}, 'Shared with the flat')), turns ? field('Who takes turns buying it (in this order)', turns.el) : null, h('details', { open: x?.until || x?.check ? '' : null }, h('summary', { class: 'small lf-more' }, 'Temporary, to check'), ex.el),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary grow', onClick: () => {
       if (!n.value.trim()) { n.focus(); return; }
-      ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value(), shared: shared.checked, ...ex.value() }) : HO.addSupply(s, { name: n.value, icon: ic.value(), shared: shared.checked, ...ex.value() })); box.close(); ctx.render(); } }, 'Save'),
+      ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value(), shared: shared.checked, turns: turns && turns.value().length > 1 ? turns.value() : [], ...ex.value() }) : HO.addSupply(s, { name: n.value, icon: ic.value(), shared: shared.checked, turns: turns && turns.value().length > 1 ? turns.value() : [], ...ex.value() })); box.close(); ctx.render(); } }, 'Save'),
       x ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removeSupply(s, x.id)); box.close(); ctx.render(); toast(`${x.name} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);
   box.box.classList.add('ch-sheet'); typeIn(n, box.box.querySelector('.btn.primary'));
 }
 function supplyRow(x, now) {
   const since = HO.sinceBought(x, now), usual = HO.usualDays(x), hint = HO.probablyLow(x, now);
-  const meta = [since != null ? `bought ${since === 0 ? 'today' : relDay(addDays(now, -since))}` : 'not bought yet', usual ? `lasts about ${plural(usual, 'day')}` : '', x.shared ? 'shared' : '', x.level !== 'ok' ? 'to buy' : ''].filter(Boolean).join(' · ');
+  const meta = [since != null ? `bought ${since === 0 ? 'today' : relDay(addDays(now, -since))}` : 'not bought yet', usual ? `lasts about ${plural(usual, 'day')}` : '', C.shared(x) ? HO.turnText(S(), x).toLowerCase().replace(/^(.*)'s turn$/, (m) => HO.turnText(S(), x)) : x.shared ? 'shared' : '', x.level !== 'ok' ? 'to buy' : ''].filter(Boolean).join(' · ');
   const set = (lv) => { const before = S(); ctx.update(s => HO.setLevel(s, x.id, lv, now)); ctx.render(); if (lv !== 'ok') toast(`${x.name}: to buy (Citrus and Zest see it)`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
-  return h('div', { class: `ho-sup lv-${x.level}${hint ? ' hint' : ''}` },
-    h('button', { class: 'ho-sic', 'aria-label': `Edit ${x.name}`, onClick: () => supplySheet(x) }, pic(x.icon, 28)),
+  const el = h('div', { class: `ho-sup lv-${x.level}${hint ? ' hint' : ''}` },
+    h('button', { class: 'ho-sic', 'aria-label': `${x.name}: more`, onClick: () => supplyMenu(x) }, pic(x.icon, 28)),
     h('div', { class: 'grow ho-smain' }, h('div', { class: 'name' }, x.name), h('div', { class: 'tiny dim' }, hint ? `Probably running low — ${meta}` : meta)),
-    h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => { const b = h('button', { class: `${x.level === lv ? 'on' : ''} lv-${lv}`, 'aria-pressed': String(x.level === lv), 'aria-label': l, title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }); b.innerHTML = HEAD[lv]; return b; })));
+    h('div', { class: 'ho-lv', role: 'group', 'aria-label': `${x.name}: how much is left` }, HO.LEVELS.map(([lv, l]) => { const b = h('button', { class: `${x.level === lv ? 'on' : ''} lv-${lv}`, 'aria-pressed': String(x.level === lv), 'aria-label': l, title: l, onClick: () => lv === 'ok' && x.level !== 'ok' ? bought(x) : set(lv) }); b.innerHTML = HEAD[lv]; return b; }))); onHold(el, () => supplyMenu(x)); return el;
 }
 /** The level buttons are broom heads wearing down: full bristles (got it), worn to half (running low), a bare stick (out). */
 const STICK = '<path d="M12 2 V11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="8.6" y="9.4" width="6.8" height="2.6" rx="1.2" fill="currentColor"/>';
@@ -250,8 +251,14 @@ const HEAD = {
   low: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M9 12 L15 12 L16.6 17 L7.4 17 Z" fill="currentColor"/><path d="M10 13 L9 16.5 M12 13 V16.8 M14 13 L15 16.5" stroke="var(--card)" stroke-width=".8" opacity=".6"/></svg>`,
   out: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M10 13.5 L9 15 M12 13.5 V15.4 M14 13.5 L15 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
 };
-export function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()))); ctx.render();
-  toast(`${x.name} stocked`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
+/** Hold or press a supply: who bought it, share what it cost, change it. */
+export function supplyMenu(x) {
+  const folks = HO.people(S()), low = x.level !== 'ok';
+  menuSheet({ icon: x.icon, title: x.name, sub: [HO.LEVELS.find(l => l[0] === x.level)[1], C.shared(x) ? HO.turnText(S(), x) : ''].filter(Boolean).join(' · ') }, [{ icon: 'done', label: 'I bought it', run: () => bought(x) }, folks.length ? { icon: 'coins', label: 'Bought, share it', run: () => MO.costSheet(null, { title: x.name, icon: x.icon, supply: x.id, buy: x.id }) } : null, low ? null : { icon: 'cart', label: 'To buy', run: () => { ctx.update(s => HO.setLevel(s, x.id, 'out')); ctx.render(); } }, { icon: 'pen', label: 'Change it', run: () => supplySheet(x) }],
+    folks.filter(p => !C.shared(x) || x.turns.includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} bought it`, run: () => bought(x, p.id) })));
+}
+export function bought(x, who = 'me') { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()), who)); ctx.render();
+  const nx = S().supplies[x.id]; toast(`${x.name} stocked${C.shared(nx) ? `. Next: ${HO.turnText(S(), nx).toLowerCase().startsWith('your') ? 'your turn' : HO.turnText(S(), nx)}` : ''}`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
 function suppliesView() {
   const now = new Date(), list = HO.supplyList(S(), now), need = list.filter(x => x.level !== 'ok'), have = new Set(list.map(x => x.name.toLowerCase()));
   const out = [h('div', { class: 'small ch-lead' }, h('b', { class: 'ch-sum' }, need.length ? `${need.length} to buy` : list.length ? 'All stocked' : 'Nothing here yet'), hint('About supplies', ['The worn broom: running low. The bare stick: out. The full broom: bought.', 'What is low or out goes on the shopping list in Zest, and what you tick there is stocked here.']))];
@@ -265,7 +272,7 @@ function suppliesView() {
 
 // ───────────────────────── The flat (1.5)
 const initials = (n) => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : Array.from(w[0]).slice(0, 2).join('')).toUpperCase(); };
-function personSheet(p) {
+export function personSheet(p) {
   const n = h('input', { value: p?.name || '', placeholder: 'First name or nickname', maxlength: 24 });
   const err = h('div', { class: 'ch-err', role: 'alert' });
   const box = ctx.sheet([h('h2', {}, p ? 'Edit flatmate' : 'Add a flatmate'), field('Name', n), err,
@@ -287,10 +294,11 @@ function flatView() {
   const s = S(), now = new Date(), folks = HO.people(s), sharedChores = C.choreList(s, now).filter(c => C.shared(c));
   const since = keyOf(addDays(now, -30)), t = C.tally(s, since), everyone = [{ id: 'me', name: 'You' }, ...folks], top = Math.max(1, ...everyone.map(p => t[p.id] || 0));
   const out = [];
+  if (folks.length || Object.keys(s.costs || {}).length) out.push(...MO.moneyCards());
   out.push(FU.roomsCard()); out.push(h('div', { class: 'card', 'data-fold': 'flat.people' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Flatmates', hint('About flatmates', ['Only a name each, kept in your own Drive. Nothing is sent to them.', 'Shared chores take turns; Today and Citrus only show you your own.'])), h('button', { class: 'btn sm', onClick: () => personSheet(null) }, '+ Add')),
     h('div', { class: 'ho-people' }, h('div', { class: 'ho-person me' }, h('span', { class: 'ho-av' }, 'You'), h('span', { class: 'tiny dim' }, 'you')),
       ...folks.map(p => h('button', { class: 'ho-person', onClick: () => personSheet(p) }, h('span', { class: 'ho-av' }, initials(p.name)), h('span', { class: 'tiny' }, p.name)))),
-    !folks.length ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Add the people you live with, then pick who takes turns on each chore (Edit chore › Who takes turns).') : null));
+    !folks.length ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Add the people you live with, then share chores, supplies and costs with them.') : null));
   if (folks.length) {
     out.push(h('div', { class: 'card', 'data-fold': 'flat.tally' }, h('div', { class: 'title' }, 'Last 30 days'), h('div', { class: 'ho-tally' }, everyone.map(p => { const n = t[p.id] || 0;
       return h('div', { class: 'ho-trow' }, h('span', { class: 'ho-tname' }, p.name), h('span', { class: 'ho-bar' }, h('i', { style: { width: `${Math.round(n / top * 100)}%` } })), h('b', {}, String(n))); })),

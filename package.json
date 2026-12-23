@@ -2,7 +2,7 @@
   "name": "broom",
   "private": true,
   "type": "module",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Broom: home and daily life around your shifts (chores shared with flatmates, household supplies, bills). A PWA with no build step.",
   "scripts": {
     "test": "bash test/all.sh",

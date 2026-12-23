@@ -28,8 +28,11 @@ export function seed(kind, now) {
     repairs: rec([
       { id: 'r1', title: 'The tap drips', thing: '', room: 'kitchen', icon: 'tap', type: 'flood', date: k(-5), status: 'open', danger: false, fixedAt: '', by: '', cost: 0, paidBy: '', warranty: '', note: '' },
       { id: 'r2', title: 'New hose', thing: 't1', room: '', icon: 'wrench', type: '', date: k(-90), status: 'done', danger: false, fixedAt: k(-88), by: 'Test Plumber', cost: 150, paidBy: 'me', warranty: k(60), note: '' }]),
+    costs: rec([
+      { id: 'k1', title: 'Gas cylinder', icon: 'gasbottle', date: k(-4), amount: 60, paidBy: 'me', who: ['me', 'p1', 'p2'], exact: null, kind: 'cost', to: '', note: '' },
+      { id: 'k2', title: 'Cleaning things', icon: 'sponge', date: k(-9), amount: 48.5, paidBy: 'p2', who: ['me', 'p1', 'p2'], exact: null, kind: 'cost', to: '', note: '' }]),
     pros: rec([{ id: 'o1', name: 'Test Plumber', trade: 'Plumber', phone: '0500000000', note: '' }]),
     notes: rec([{ id: 'n1', title: 'Bins', text: 'Green bag on Sunday, black bag every night.' }]),
-    bills: rec([{ id: 'b1', title: 'Rent', icon: '🏠', kind: 'bill', amount: 3000, every: 1, due: k(3), day: add(now, 3).getDate(), remind: 5, autopay: false, paid: [k(-27)], note: '' }, { id: 'b2', title: 'Electricity', icon: '💡', kind: 'bill', amount: 240, every: 1, due: k(12), day: add(now, 12).getDate(), remind: 3, autopay: false, paid: [], note: '' }, { id: 'b3', title: 'Passport', icon: '🛂', kind: 'renewal', amount: 0, every: 60, due: k(200), day: add(now, 200).getDate(), remind: 240, autopay: false, paid: [], note: '' }]),
+    bills: rec([{ id: 'b1', title: 'Rent', icon: '🏠', kind: 'bill', amount: 3000, every: 1, due: k(3), day: add(now, 3).getDate(), remind: 5, autopay: false, paid: [k(-27)], note: '' }, { id: 'b2', title: 'Electricity', icon: '💡', kind: 'bill', amount: 240, every: 1, due: k(12), day: add(now, 12).getDate(), remind: 3, autopay: false, paid: [], note: '', split: ['me', 'p1', 'p2'], payer: 'me' }, { id: 'b3', title: 'Passport', icon: '🛂', kind: 'renewal', amount: 0, every: 60, due: k(200), day: add(now, 200).getDate(), remind: 240, autopay: false, paid: [], note: '' }]),
   };
 }
