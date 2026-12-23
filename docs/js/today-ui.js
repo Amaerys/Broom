@@ -121,7 +121,8 @@ export function renderToday() {
   const start = startCards(), fresh = start.length > 0, back = fresh ? null : backCard();
   const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`));
   const make = { flat: fresh ? () => null : flatCard, rescue: rescueCard, day: dayCard, chores: back ? () => null : HU.todayCard, needs: MU.needsCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
-  const cards = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id)).map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
+  const danger = MM.needs(S(), now).some(x => x.danger), order = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id) || (danger && id === 'needs')); if (danger) order.unshift(...order.splice(order.indexOf('needs'), 1));   // something dangerous stands on top, whatever your order
+  const cards = order.map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
   const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
   const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
   return [head, ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
