@@ -24,7 +24,7 @@ const field = (label, ...inputs) => h('div', { class: 'field' }, label ? h('labe
 const asDate = (d) => typeof d === 'string' ? fromKey(d) : d;
 /** "Fri · Today", "Sat · Tomorrow", "Sun 15/11" — relDay already carries the weekday beyond tomorrow. */
 /** A day inside a sentence: today, tomorrow, Sunday, 04/01. */
-export const dayWord = (d, now = new Date()) => { d = asDate(d); const r = relDay(d, now); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? r.toLowerCase() : d - now < 6.5 * 864e5 ? DAY_NAMES[d.getDay()] : r; };
+export const dayWord = (d, now = new Date()) => { d = asDate(d); const r = relDay(d, now); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? r.toLowerCase() : Math.abs(d - now) < 6.5 * 864e5 ? DAY_NAMES[d.getDay()] : r; };
 export function dayLabel(d, now = new Date()) { d = asDate(d); const r = relDay(d, now); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? `${DAY_SHORT[d.getDay()]} · ${r}` : r; }
 const slotText = (x) => `${dayLabel(x.date)} ${fmtMin(x.start)}`;
 /** A sheet you open to type in: the keyboard comes up with it, and its Enter saves. */
@@ -146,7 +146,7 @@ const card = (c) => { const st = status(c), sh = C.shared(c), mine = C.myTurn(c)
   const w = C.wear(c), late = st.cls === 'late';
   const el = h('div', { class: `card chore st-${st.cls}${sh ? ' ho-shared' : ''}${sh && !mine ? ' ho-theirs' : ''}${justSwept(c) ? ' just-swept' : ''}`, 'data-chore': c.id },
     justSwept(c) ? h('span', { class: 'bm-sweep', 'aria-hidden': 'true' }) : null,
-    h('div', { class: 'row ch-top' }, h('button', { class: 'ch-open', 'aria-label': `More for ${c.title}`, onClick: () => choreMenu(c) }, pic(c.icon, 34), h('span', { class: 'grow ch-main' }, h('b', { class: 'name' }, c.title), h('span', { class: `ch-status ${st.cls}` }, st.text), h('span', { class: 'tiny dim' }, `${c.once ? 'once' : `every ${plural(c.every, 'day')}`} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone)).toLowerCase()}` : ''}${sh ? lastBy(c) : ''}`))),
+    h('div', { class: 'row ch-top' }, h('button', { class: 'ch-open', 'aria-label': `More for ${c.title}`, onClick: () => choreMenu(c) }, pic(c.icon, 34), h('span', { class: 'grow ch-main' }, h('b', { class: 'name' }, c.title), h('span', { class: `ch-status ${st.cls}` }, st.text), h('span', { class: 'tiny dim' }, `${c.once ? 'once' : `every ${plural(c.every, 'day')}`} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${dayWord(fromKey(c.lastDone))}` : ''}${sh ? lastBy(c) : ''}`))),
       h('button', { class: 'btn sm ghost ch-plan', title: c.next ? 'Move it' : 'Find a time', 'aria-label': `${c.next ? 'Move' : 'Find a time for'} ${c.title}`, onClick: () => planSheet(c) }, pic('calendar', 24)),
       sh && !mine ? null : h('button', { class: 'btn primary ch-tick', 'aria-label': `${c.title} done`, onClick: () => done(c, 'me') }, '✓')),
     c.lastDone ? h('div', { class: `bm-due${late ? ' late' : w >= .8 ? ' soon' : ''}`, role: 'img', 'aria-label': `${Math.min(100, Math.round(w * 100))}% of the way to due` }, h('i', { style: { width: `${Math.min(100, Math.max(4, Math.round(w * 100)))}%` } })) : null,
