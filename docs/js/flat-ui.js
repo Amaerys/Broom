@@ -23,7 +23,7 @@ export function flatCard() {
     onHold(b, () => RU.planSheet('quick', { rooms: [r.id] })); return b; };
   return h('div', { class: `card fl-card at-${at}`, 'data-fold': 'today.flat', 'data-name': 'The flat', 'data-note': due.length ? `${plural(due.length, 'room')} could use you` : '' }, h('div', { class: 'fl-sky' }, el(FA.roofSvg(at))),
     h('div', { class: 'fl-house' }, rows.map(n => h('div', { class: `fl-row n${n}` }, list.slice(i, i += n).map(cell)))),
-    h('div', { class: 'fl-foot' }, h('span', { class: 'grow small' }, due.length ? `${due.slice(0, 2).map(r => r.name).join(' and ')}${due.length > 2 ? ` and ${due.length - 2} more` : ''} could use you.` : known ? 'Every room is fine.' : 'Tick a chore and its room comes alive.'), hint('About the picture', ['Every room is a button: press it for its chores, hold it to rescue only that room.', 'Dust gathers in a room when its chores wait. Stars mean it was just cleaned.', 'Change the rooms under a room’s own page, or in Home, The flat.'])));
+    h('div', { class: 'fl-foot' }, h('span', { class: 'grow small' }, due.length ? `${due.slice(0, 2).map(r => r.name).join(due.length > 2 ? ', ' : ' and ')}${due.length > 2 ? ` and ${due.length - 2} more` : ''} could use you.` : known ? 'Every room is fine.' : 'Tick a chore and its room comes alive.'), hint('About the picture', ['Every room is a button: press it for its chores, hold it to rescue only that room.', 'Dust gathers in a room when its chores wait. Stars mean it was just cleaned.', 'Change the rooms under a room’s own page, or in Home, The flat.'])));
 }
 
 export function roomSheet(id) {

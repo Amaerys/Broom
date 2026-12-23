@@ -1306,7 +1306,7 @@ nav.tabs button.active::after, .cal .day.today::before { width: 9px; height: 9px
 .can-fold::after { content: ""; position: absolute; top: -2px; right: -2px; width: 25px; height: 25px; border-radius: 0 0 0 9px; pointer-events: none; z-index: 2; box-shadow: -1px 2px 3px rgba(120, 50, 20, .18); transition: width .12s, height .12s; background: linear-gradient(225deg, var(--bg) 0 50%, transparent 50.5%), repeating-linear-gradient(225deg, var(--sig) 0 2.4px, var(--sig-deep) 2.4px 3.4px); }
 .can-fold:has(> .fold-btn:hover)::after, .can-fold.folded::after { width: 31px; height: 31px; } :root[data-ui="arcade"] .can-fold::after { border-radius: 0; box-shadow: none; }
 .fold-btn { position: absolute; top: -8px; right: -8px; width: 44px; height: 44px; z-index: 3; border-radius: 50%; } .fold-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: -6px; }
-.fold-bar, .fold-must { display: none; } .can-fold > :is(.title, .row:has(> .title), .row:first-of-type, .fl-sky) { padding-right: 22px; } .can-fold > .fl-sky { padding-right: 0; }
+.fold-bar, .fold-must { display: none; } .can-fold > :is(.title, .row:has(> .title), .row:first-of-type) { padding-right: 22px; }
 .can-fold.folded > :not(.fold-bar):not(.fold-btn):not(.fold-must) { display: none !important; }
 .can-fold.folded { padding: 0 16px !important; box-shadow: none; background: var(--card); } .can-fold.folded > .fold-bar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 22px 0 0; text-align: left; }
 .fold-bar b { font-size: 15px; } .fold-bar span { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -1330,7 +1330,7 @@ nav.tabs .tab-add { color: var(--text); } nav.tabs .tab-add svg { box-sizing: co
 @media (min-width: 900px) { nav.tabs .tab-add { margin-top: 10px; } nav.tabs .tab-add svg { padding: 2px 4px; margin: 0 -4px; } }
 /* Today */
 main { overflow-x: clip; } .td-cards.two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; } .td-col { min-width: 0; }
-.td-day { padding: 14px 16px; } .td-day .row { gap: 14px; } .td-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 2px !important; color: var(--text) !important; font: 800 17px var(--display) !important; letter-spacing: -.02em; } .td-kind .td-shift { font-size: 15px; font-weight: 700; color: var(--orange2); } :root[data-ui="arcade"] .td-kind { font-family: var(--pixel) !important; }
+.td-day { padding: 14px 16px; } .td-day .row { gap: 14px; } .td-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 2px !important; color: var(--text) !important; font: 800 17px var(--display) !important; letter-spacing: -.02em !important; text-transform: none !important; } .td-kind .td-shift { font-size: 15px; font-weight: 700; color: var(--orange2); } :root[data-ui="arcade"] .td-kind { font-family: var(--pixel) !important; }
 .td-blocks { display: grid; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .ch-line, .td-line { gap: 6px; min-height: 56px; padding: 4px 0; border-top: 1px solid var(--line); border-radius: 12px; } .row + .ch-line, .row + .td-line { border-top: 0; } .ch-line { overflow: hidden; }
 .ch-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; color: var(--text); } .ch-open .ch-main > * { display: block; margin: 0; } .ch-open .name { font-size: 15.5px; font-weight: 700; } .ch-open .ch-status { font-size: 13px; }
@@ -1363,3 +1363,4 @@ main { overflow-x: clip; } .td-cards.two { display: grid; grid-template-columns:
 .rs-end { flex: 1; display: grid; align-content: center; justify-items: center; gap: 12px; text-align: center; } .rs-end h2 { font-size: 32px; } .rs-end .btn { min-width: 200px; min-height: 52px; }
 @media (max-height: 640px) { .rs-pic { width: 120px; } .rs-now p { font-size: 15px; } }
 .search .res .item { gap: 12px; } #bootMsg { padding: 40px 20px; text-align: center; font-weight: 700; } #bootMsg .btn { margin-top: 14px; }
+.td-kind .chip { font: 700 12px var(--font); letter-spacing: 0; text-transform: none; align-self: center; }

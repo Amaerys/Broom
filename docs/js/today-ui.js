@@ -117,7 +117,7 @@ function arrange(cards) {
 export function renderToday() {
   const now = new Date(), c = CZ.custom(S());
   const start = startCards(), fresh = start.length > 0, back = fresh ? null : backCard();
-  const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`));
+  const head = h('div', { class: 'td-head' }, h('h1', {}, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()].slice(0, 3)}`));
   const make = { flat: fresh ? () => null : flatCard, rescue: rescueCard, day: dayCard, chores: back ? () => null : HU.todayCard, supplies: suppliesCard, bills: billsCard, food: foodCard, car: carCard, actions: fresh ? () => null : actionsCard };
   const cards = c.today.sections.order.filter(id => !c.today.sections.hidden.includes(id)).map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
   const calm = !fresh && !back && !HU.todayCard() && !HO.needed(S()).length && !L.billsDue(S(), now).length;
