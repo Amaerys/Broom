@@ -1364,3 +1364,5 @@ main { overflow-x: clip; } .td-cards.two { display: grid; grid-template-columns:
 @media (max-height: 640px) { .rs-pic { width: 120px; } .rs-now p { font-size: 15px; } }
 .search .res .item { gap: 12px; } #bootMsg { padding: 40px 20px; text-align: center; font-weight: 700; } #bootMsg .btn { margin-top: 14px; }
 .td-kind .chip { font: 700 12px var(--font); letter-spacing: 0; text-transform: none; align-self: center; }
+.card.chore { padding: 10px 12px 12px !important; } .ch-top { gap: 4px; align-items: center; } .ch-open .tiny { font-size: 12.5px; } .ch-plan { width: 44px; height: 44px; padding: 0 !important; flex: none; } .card.chore .bm-due { height: 6px; margin: 8px 2px 0; } .card.chore .ho-strow { margin-top: 8px; gap: 8px; } .card.chore .ch-ask { margin: 8px 0 0; }
+.row > .title { margin: 0 !important; } .chores-today > .row, .can-fold > .row:has(> .title) { margin-bottom: 6px; }

@@ -146,14 +146,13 @@ const card = (c) => { const st = status(c), sh = C.shared(c), mine = C.myTurn(c)
   const w = C.wear(c), late = st.cls === 'late';
   const el = h('div', { class: `card chore st-${st.cls}${sh ? ' ho-shared' : ''}${sh && !mine ? ' ho-theirs' : ''}${justSwept(c) ? ' just-swept' : ''}`, 'data-chore': c.id },
     justSwept(c) ? h('span', { class: 'bm-sweep', 'aria-hidden': 'true' }) : null,
-    h('div', { class: 'row' }, h('div', { class: 'ch-ic' }, pic(c.icon, 28)), h('div', { class: 'grow ch-main' }, h('div', { class: 'name' }, c.title), h('div', { class: 'tiny dim' }, `${c.once ? 'once' : `every ${plural(c.every, 'day')}`} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone))}` : ''}${sh ? lastBy(c) : ''}`)), h('button', { class: 'btn sm ghost', 'aria-label': `More for ${c.title}`, onClick: () => choreMenu(c) }, '⋯')),
-    h('div', { class: 'row ho-strow' }, h('div', { class: `ch-status ${st.cls} grow` }, st.text), sh ? h('span', { class: `ho-turn${mine ? ' me' : ''}` }, HO.turnText(S(), c)) : null),
+    h('div', { class: 'row ch-top' }, h('button', { class: 'ch-open', 'aria-label': `More for ${c.title}`, onClick: () => choreMenu(c) }, pic(c.icon, 34), h('span', { class: 'grow ch-main' }, h('b', { class: 'name' }, c.title), h('span', { class: `ch-status ${st.cls}` }, st.text), h('span', { class: 'tiny dim' }, `${c.once ? 'once' : `every ${plural(c.every, 'day')}`} · ${fmtDur(c.mins)}${c.lastDone ? ` · last ${relDay(fromKey(c.lastDone)).toLowerCase()}` : ''}${sh ? lastBy(c) : ''}`))),
+      h('button', { class: 'btn sm ghost ch-plan', title: c.next ? 'Move it' : 'Find a time', 'aria-label': `${c.next ? 'Move' : 'Find a time for'} ${c.title}`, onClick: () => planSheet(c) }, pic('calendar', 24)),
+      sh && !mine ? null : h('button', { class: 'btn primary ch-tick', 'aria-label': `${c.title} done`, onClick: () => done(c, 'me') }, '✓')),
     c.lastDone ? h('div', { class: `bm-due${late ? ' late' : w >= .8 ? ' soon' : ''}`, role: 'img', 'aria-label': `${Math.min(100, Math.round(w * 100))}% of the way to due` }, h('i', { style: { width: `${Math.min(100, Math.max(4, Math.round(w * 100)))}%` } })) : null,
     !c.lastDone && !c.next ? askLast(c) : null,
-    sh && !mine
-      ? h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => done(c, 'me') }, 'I did it'), h('button', { class: 'btn primary grow', onClick: () => done(c, who) }, `${HO.nameOf(S(), who)} did it ✓`))
-      : h('div', { class: 'row wrap' }, h('button', { class: 'btn grow', onClick: () => planSheet(c) }, c.next ? 'Re-plan' : 'Find a time'), h('button', { class: 'btn primary grow', onClick: () => done(c, 'me') }, 'Done ✓')));
-  if (c.note) el.querySelector('.ch-main').append(h('div', { class: 'tiny ch-note' }, c.note)); hands(el, c); return el; };
+    sh ? h('div', { class: 'row wrap ho-strow' }, h('span', { class: `ho-turn${mine ? ' me' : ''}` }, HO.turnText(S(), c)), mine ? null : h('span', { class: 'grow' }), mine ? null : h('button', { class: 'btn sm', onClick: () => done(c, 'me') }, 'I did it'), mine ? null : h('button', { class: 'btn sm primary', onClick: () => done(c, who) }, `${HO.nameOf(S(), who)} did it ✓`)) : null);
+  if (c.note) el.querySelector('.ch-main').append(h('span', { class: 'tiny ch-note' }, c.note)); hands(el, c); return el; };
 
 // ───────────────────────── hold, swipe, "not now"
 /** Hold a chore (or ⋯): everything about it. Swipe right: done. Swipe left: not now. */
