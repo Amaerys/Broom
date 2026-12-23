@@ -14,28 +14,28 @@ export const daysUntil = (key, now = new Date()) => isKey(key) ? Math.round((fro
 export const BILL_KINDS = [['bill', 'Bill'], ['renewal', 'Renewal'], ['subscription', 'Subscription']];
 export const EVERY = [[1, 'Every month'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year'], [24, 'Every 2 years'], [60, 'Every 5 years'], [0, 'Once']];
 export const BILL_PRESETS = [
-  { title: 'Rent', icon: '🏠', kind: 'bill', every: 1, remind: 5 },
-  { title: 'Electricity', icon: '💡', kind: 'bill', every: 1, remind: 3 },
-  { title: 'Water', icon: '🚰', kind: 'bill', every: 1, remind: 3 },
-  { title: 'Internet', icon: '📶', kind: 'bill', every: 1, remind: 3 },
-  { title: 'Mobile', icon: '📱', kind: 'bill', every: 1, remind: 3 },
-  { title: 'Streaming', icon: '🎬', kind: 'subscription', every: 1, remind: 2 },
-  { title: 'Gym membership', icon: '🏋️', kind: 'subscription', every: 12, remind: 14 },
+  { title: 'Rent', icon: 'home', kind: 'bill', every: 1, remind: 5 },
+  { title: 'Electricity', icon: 'bulb', kind: 'bill', every: 1, remind: 3 },
+  { title: 'Water', icon: 'tap', kind: 'bill', every: 1, remind: 3 },
+  { title: 'Internet', icon: 'wifi', kind: 'bill', every: 1, remind: 3 },
+  { title: 'Mobile', icon: 'mobile', kind: 'bill', every: 1, remind: 3 },
+  { title: 'Streaming', icon: 'film', kind: 'subscription', every: 1, remind: 2 },
+  { title: 'Gym membership', icon: 'dumbbell', kind: 'subscription', every: 12, remind: 14 },
 ];
 /** Your own papers: nothing else in the family keeps these, and each one stops something when it lapses (work, travel, a visa).
  *  `remind` is how long the renewal really takes. */
 export const PAPER_PRESETS = [
-  { title: 'Passport', icon: '🛂', kind: 'renewal', every: 60, remind: 240 },
-  { title: 'Iqama', icon: '🪪', kind: 'renewal', every: 12, remind: 60 },
-  { title: 'SCFHS registration', icon: '🩺', kind: 'renewal', every: 24, remind: 90 },
-  { title: 'ACLS', icon: '❤️', kind: 'renewal', every: 24, remind: 60 },
-  { title: 'BLS', icon: '🫀', kind: 'renewal', every: 24, remind: 60 },
+  { title: 'Passport', icon: 'id', kind: 'renewal', every: 60, remind: 240 },
+  { title: 'Iqama', icon: 'id', kind: 'renewal', every: 12, remind: 60 },
+  { title: 'SCFHS registration', icon: 'stethoscope', kind: 'renewal', every: 24, remind: 90 },
+  { title: 'ACLS', icon: 'heart', kind: 'renewal', every: 24, remind: 60 },
+  { title: 'BLS', icon: 'heartorgan', kind: 'renewal', every: 24, remind: 60 },
 ];
 export function saveBill(s, b, now = new Date()) {
   const title = txt(b.title, 50); if (!title) return s; const id = b.id || 'b' + uid();
   const every = Math.round(num(b.every, 0, 120, 1));
   const due = isKey(b.due) ? b.due : keyOf(now), dd = +due.slice(8), eom = new Date(+due.slice(0, 4), +due.slice(5, 7), 0).getDate(), day = +b.day > dd && dd === eom && +b.day <= 31 ? Math.round(+b.day) : dd;   // due on the 31st: February's 28 doesn't become its new day
-  const bill = { id, title, icon: txt(b.icon, 8) || '🧾', kind: BILL_KINDS.some(k => k[0] === b.kind) ? b.kind : 'bill', amount: Math.round(num(b.amount, 0, 1e7, 0) * 100) / 100, every,
+  const bill = { id, title, icon: txt(b.icon, 16) || 'receipt', kind: BILL_KINDS.some(k => k[0] === b.kind) ? b.kind : 'bill', amount: Math.round(num(b.amount, 0, 1e7, 0) * 100) / 100, every,
     due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), at: Date.now() };
   return { ...s, bills: { ...(s.bills || {}), [id]: bill } };
 }

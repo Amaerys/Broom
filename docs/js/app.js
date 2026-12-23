@@ -17,10 +17,18 @@ import * as HO from './house.js';
 import * as LU from './life-ui.js';
 import * as OT from './others.js';
 import * as TU from './today-ui.js';
+import * as FU from './flat-ui.js';
+import * as RU from './rescue-ui.js';
+import * as RM from './rooms.js';
+import { initMenu, menuSheet } from './menu.js';
+import { foldable } from './fold.js';
+import { closeHints, hint } from './hint.js';
+import { pic, plain } from './art.js';
+import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '2.4.1';
+export const VERSION = '3.0.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -40,9 +48,10 @@ const S = () => store.get();
 // ---------------- boot ----------------
 async function boot() {
   applyTheme(); watchSheets(); applyTiming();
-  for (const b of document.querySelectorAll('nav.tabs button')) b.addEventListener('click', () => go(b.dataset.view));
+  for (const b of document.querySelectorAll('nav.tabs button[data-view]')) b.addEventListener('click', () => go(b.dataset.view));
   $('#btnRefresh').addEventListener('click', topPress);
   $('#btnReconnect').addEventListener('click', topPress);
+  $('#btnAdd').addEventListener('click', addMenu);
   $('#btnMore').addEventListener('click', () => show('more'));
   $('#btnSearch').addEventListener('click', () => openSearch());
   document.addEventListener('keydown', (e) => {
@@ -58,20 +67,22 @@ async function boot() {
     else if (e.key === ',') show('more');
     else if (e.key === 's') { go('home', 'supplies'); e.preventDefault(); }
     else if (e.key === 'c') { HU.editSheet(null); e.preventDefault(); }
+    else if (e.key === 'e') { RU.running() ? RU.openRun() : RU.planSheet('quick'); e.preventDefault(); }
+    else if (e.key === '+' || e.key === 'a') { addMenu(); e.preventDefault(); }
     else if (e.key === '?') { shortcutsSheet(); e.preventDefault(); }
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
-    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn() };
-  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub);
+    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff };
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
   const coming = G.takeRedirect().catch(e => ({ ok: false, message: e.message })); renderSync();   // back from Google? Its answer leaves the address at once; the app opens meanwhile
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  coming.finally(() => setTimeout(startUpdates, 700));   // never a restart while Google's answer is being exchanged, nor before a link (?do=…) has opened its sheet
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); if (G.isSignedIn()) restoreFromCitrus(); });
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)
@@ -87,7 +98,7 @@ async function boot() {
   navigator.storage?.persist?.().then(ok => { rt.storagePersisted = ok; }).catch(() => {});
   navigator.storage?.estimate?.().then(e => { rt.storageEst = e; }).catch(() => {});
   setInterval(() => {
-    const busy = document.querySelector('.sheet-bg, .search') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    const busy = document.querySelector('.sheet-bg, .search, .hint-pop') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     if (rt.view === 'today' && document.visibilityState === 'visible' && !busy) render();
   }, 60000);
   document.addEventListener('visibilitychange', () => {
@@ -97,7 +108,8 @@ async function boot() {
   });
   window.addEventListener('pagehide', flushRemoteSave);
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
-  renderSync();
+  let wide = matchMedia('(min-width: 1100px)').matches; addEventListener('resize', () => { const w = matchMedia('(min-width: 1100px)').matches; if (w !== wide) { wide = w; render(); } });
+  renderSync(); window.broomUp?.();
 }
 function applyTiming() { D.setTiming(CZ.custom(S()).day); applyLook(); }
 /** Customise › Look: accent colour, bubbly or classic shapes, comfy or compact, celebrations — synced, set on <html>. */
@@ -119,7 +131,7 @@ function undoTo(before) { store.replaceState(before, { bump: true, exact: S() })
 /** Citrus's planned blocks for Broom on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'] };
+const DO = { today: ['today'], chores: ['home', 'chores'], home: ['home', 'chores'], chore: ['home', 'new'], supplies: ['home', 'supplies'], flat: ['home', 'flat'], bills: ['life', 'bills'], life: ['life', 'bills'], rescue: ['today', 'rescue'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -136,6 +148,7 @@ function handleIncoming() {
     if (!target) return;
     rt.handled = true; go(target[0], target[1]);
     if (target[0] === 'home' && target[1] === 'new') setTimeout(() => HU.editSheet(null), 300);
+    if (action === 'rescue') setTimeout(() => RU.running() ? RU.openRun() : RU.planSheet(String(q.get('mode') || 'quick')), 200);
   } catch (e) { console.warn('incoming', e); }
 }
 
@@ -147,7 +160,7 @@ async function reconnect() { try { const going = G.signIn(); renderSync(); await
 function topPress() { const t = renderSync(); if (t.act === 'signin') reconnect(); else if (t.act === 'sync' || !rt.online || rt.syncing) refreshAll(true); }
 function authBanner() {
   if (!G.auth.needsSignIn || !rt.online || (G.wasSignedIn() && !longAgo())) return null;
-  return h('div', { class: 'banner' }, h('span', { class: 'grow' }, 'Google needs a tap to reconnect — nothing is lost, sync resumes after.'),
+  return h('div', { class: 'banner' }, h('span', { class: 'grow' }, 'Google needs a tap to reconnect. Nothing is lost.'),
     h('button', { class: 'btn sm primary', onClick: reconnect }, 'Sign in'));
 }
 /** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Broom" and refreshes its hub. */
@@ -163,9 +176,9 @@ const OLD = { chores: 'home', supplies: 'home', flat: 'home', bills: 'life', set
 /** Bottom tabs / rail in your order; hidden ones disappear (Settings › Customise). Today and Settings always stay. */
 function applyTabs(c) {
   const nav = document.querySelector('nav.tabs'); if (!nav) return;
-  for (const id of c.tabs.order) { const b = nav.querySelector(`button[data-view="${id}"]`); if (b) nav.insertBefore(b, nav.querySelector('button[data-view="more"]')); }
+  for (const id of c.tabs.order) { const b = nav.querySelector(`button[data-view="${id}"]`); if (b) nav.insertBefore(b, nav.querySelector('#btnAdd')); }
   for (const b of nav.querySelectorAll('button[data-view]')) b.hidden = c.tabs.hidden.includes(b.dataset.view);
-  nav.style.setProperty('--tabs', String(CZ.TABS.length - c.tabs.hidden.length));
+  nav.style.setProperty('--tabs', String(CZ.TABS.length - c.tabs.hidden.length + 1));
 }
 /** Open a tab, and optionally a part of it: go('people', 'birthdays'), go('free', 'family'). */
 function go(view, part) {
@@ -177,28 +190,36 @@ function show(view) { document.documentElement.dataset.view = OLD[view] || view;
   if (!VIEWS.includes(view)) view = 'today';
   rt.view = view;
   for (const s of document.querySelectorAll('section.view')) s.classList.toggle('active', s.id === `view-${view}`);
-  for (const b of document.querySelectorAll('nav.tabs button')) { b.classList.toggle('active', b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const b of document.querySelectorAll('nav.tabs button[data-view]')) { b.classList.toggle('active', b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   history.replaceState(null, '', `#${view}`);
   render();
   window.scrollTo(0, 0);
 }
 function render() {
-  applyTabs(CZ.custom(S()));
+  applyTabs(CZ.custom(S())); closeHints();
   const fn = { today: TU.renderToday, home: HU.renderHome, life: LU.renderLife, more: renderMore }[rt.view] || TU.renderToday;
   const el = $(`#view-${rt.view}`); if (!el) return;
   const y = window.scrollY, focus = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('.dir-search') ? { v: true } : null;
   let body;
   try { body = fn(); } catch (e) { console.error(e); body = crashCard(e); }   // one broken screen never blanks the app
   el.replaceChildren(...[backBar(), authBanner(), body].flat(Infinity).filter(Boolean));
+  for (const c of el.querySelectorAll('.card[data-fold]')) foldCard(c);
   if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Broom'));
   if (focus) { const i = el.querySelector('.kt-search'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'), d = new Date(); if (pt) pt.textContent = rt.view === 'today' ? '' : `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;   // Today says the date in its own heading
 }
+/** Every card with data-fold gets its corner: the name is its title, data-note is what a closed one still says, data-shut one that starts closed. */
+function foldCard(c) { if (c.classList.contains('can-fold')) return; const t = c.querySelector('.title'), name = c.dataset.name || (t ? [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(' ').trim() : '') || 'Card'; foldable(c, c.dataset.fold, name, { note: c.dataset.note || '', shut: c.dataset.shut === '1' }); }
+/** The "+" beside the tabs: everything you can add, wherever you are. */
+function addMenu() {
+  menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }],
+    [{ icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'people', label: 'Flatmate', run: () => go('home', 'flat') }]);
+}
 function crashCard(e) {
   return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, String(e?.message || e).slice(0, 160)),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Backup')));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, 'Backup')));
 }
 
 // Interfaces (Orange 8.12 pattern): Arcade / Clean / Paper + text size, chosen per device (localStorage, never synced); index.html applies them before first paint.
@@ -458,7 +479,7 @@ function closeTopSheet(finger = matchMedia('(hover: none)').matches) {
   bg.remove(); return true;
 }
 function shortcutsSheet() {
-  const rows = [['1 – 3', 'Today, Home, Bills (in your tab order)'], [',', 'Settings'], ['/', 'Search everything'], ['c', 'New chore'], ['s', 'Household supplies'], ['r', 'Sync with Google now'], ['Esc', 'close the top sheet or the search'], ['?', 'this list']];
+  const rows = [['1 – 3', 'Today, Home, Bills (in your tab order)'], ['a', 'Add something'], ['e', 'Rescue'], [',', 'Settings'], ['/', 'Search everything'], ['c', 'New chore'], ['s', 'Household supplies'], ['r', 'Sync with Google now'], ['Esc', 'close the top sheet or the search'], ['?', 'this list']];
   sheet([h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'kv keys' }, rows.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
 }
 // Back button closes the top sheet: one history entry guards all open sheets.
@@ -491,17 +512,18 @@ function watchSheets() {
 function openSearch() {
   if (document.querySelector('.search')) return;
   const s = S(), all = [];
-  for (const c of C.choreList(s)) all.push({ name: `${c.icon} ${c.title}`, sub: `chore · every ${c.every} days`, open: () => { go('home', 'chores'); setTimeout(() => HU.planFor(c.id), 50); } });
-  for (const x of HO.supplyList(s)) all.push({ name: `${x.icon} ${x.name}`, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
-  for (const b of L.billList(s)) all.push({ name: `${b.icon} ${b.title}`, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => go('life', 'bills') });
-  for (const p of HO.people(s)) all.push({ name: `🏠 ${p.name}`, sub: 'flatmate', open: () => go('home', 'flat') });
-  all.push({ name: '🍋 Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { name: '🚗 Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
+  for (const c of C.choreList(s)) all.push({ icon: c.icon, name: c.title, sub: `chore · ${c.once ? 'once' : `every ${c.every} days`}${c.note ? ` · ${c.note}` : ''}`, open: () => HU.choreMenu(c) });
+  for (const x of HO.supplyList(s)) all.push({ icon: x.icon, name: x.name, sub: `household supply · ${HO.LEVELS.find(l => l[0] === x.level)[1].toLowerCase()}`, open: () => go('home', 'supplies') });
+  for (const b of L.billList(s)) all.push({ icon: b.icon, name: b.title, sub: `${b.kind} · due ${fmtDate(fromKey(b.due))}`, open: () => LU.billMenu(b) });
+  for (const r of RM.rooms(s)) all.push({ icon: RM.kindOf(r.kind)[2], name: r.name, sub: 'room', open: () => FU.roomSheet(r.id) });
+  for (const p of HO.people(s)) all.push({ icon: 'person', name: p.name, sub: 'flatmate', open: () => go('home', 'flat') });
+  all.push({ icon: 'bolt', name: 'Rescue', sub: 'ten minutes clean tidy guests', open: () => RU.planSheet('quick') }, { icon: 'gear', name: 'Settings', sub: 'look backup google customise', open: () => show('more') }, { icon: 'plate', name: 'Zest', sub: 'recipes meals fridge shopping list food', open: () => { location.href = OT.zestLink('today'); } }, { icon: 'car', name: 'Vehicular', sub: 'car service papers fuel trip', open: () => { location.href = OT.autolimeLink('dash'); } });
   let sel = 0, hits = [];
   const list = h('div', { class: 'res' });
   const paint = (q) => {
     const qq = q.trim().toLowerCase();
     hits = qq ? all.filter(x => x.name.toLowerCase().includes(qq) || x.sub.toLowerCase().includes(qq)).slice(0, 30) : all.slice(0, 12); sel = 0;
-    list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, x.sub.slice(0, 90))))) : [h('div', { class: 'empty small' }, 'Nothing found')]));
+    list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, pic(x.icon, 26), h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, x.sub.slice(0, 90))))) : [h('div', { class: 'empty small' }, 'Nothing found')]));
   };
   const inp = h('input', { type: 'search', placeholder: 'Search chores, supplies, bills', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); [...list.children].forEach((c, i) => c.classList.toggle('hl', i === sel)); list.children[sel]?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
@@ -583,7 +605,7 @@ function customiseCard() {
     return h('div', { class: 'cz-row' }, h('span', { class: 'grow' }, label), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${label} up`, disabled: i === 0, onClick: () => set('tabs', { order: CZ.move(c.tabs.order, id, -1) }) }, '↑'), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${label} down`, disabled: i === c.tabs.order.length - 1, onClick: () => set('tabs', { order: CZ.move(c.tabs.order, id, 1) }) }, '↓'),
       id === 'today' ? h('span', { class: 'tiny dim cz-fixed' }, 'always') : chip(!hidden, hidden ? 'Hidden' : 'Shown', () => set('tabs', { hidden: CZ.toggleIn(c.tabs.hidden, id) }))); };
   const numIn = (v, label, lo, hi, onChange) => h('input', { type: 'number', min: lo, max: hi, value: v || '', placeholder: 'off', inputmode: 'numeric', 'aria-label': label, style: { maxWidth: '110px' }, onChange: (e) => onChange(e.target.value === '' ? 0 : +e.target.value) });
-  return h('div', { class: 'card cz' }, h('div', { class: 'title' }, 'Customise'), h('div', { class: 'tiny dim' }, 'Synced to all your devices.'),
+  return h('div', { class: 'card cz', 'data-fold': 'set.custom' }, h('div', { class: 'title' }, 'Customise', hint('About Customise', 'What you choose here is the same on all your devices.')),
     sec('Your day', 'when home things can start and end',
       h('div', { class: 'tiny dim' }, 'Chores are fitted between these, around your shifts. After a night Broom always leaves about 8 hours for sleep first.'),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Up from'), hmIn(c.day.wake, 'Up from', (m) => set('day', { wake: m }))),
@@ -614,7 +636,7 @@ function diagnosticsCard() {
     ['Drive requests', `${G.stats.requests} sent · ${G.stats.retries} retried · ${G.stats.errors} failed · ${G.stats.skippedWrites} unchanged writes skipped`],
     ['Last Google error', G.stats.lastError ? `${G.stats.lastError} (${new Date(G.stats.lastErrorAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})` : 'none'],
     ['Unsaved to Drive', rt.saveDirty ? 'yes — saves on the next sync' : 'no'],
-    ['This device', `${store.persistence.ok ? 'saved' : '⚠ ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
+    ['This device', `${store.persistence.ok ? 'saved' : 'not saved: ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
     ['Sync issues', (rt.lastProblems || []).length ? rt.lastProblems.join(' · ') : 'none'],
     ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Citrus plan', rt.hub.plan ? `read ${rt.hub.plan.at ? new Date(rt.hub.plan.at).toLocaleString('en-GB') : ''}` : 'not read yet'],
@@ -625,17 +647,16 @@ function diagnosticsCard() {
     ['Queued calendar writes', String((s.outbox || []).length)],
     ['Version', VERSION], ['Online', rt.online ? 'yes' : 'no'], ['Installed', window.matchMedia('(display-mode: standalone)').matches ? 'yes (home screen)' : 'browser tab'],
   ];
-  return h('div', { class: 'card' }, h('div', { class: 'title' }, 'Diagnostics'), h('div', { class: 'kv' }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)])),
-    h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: () => refreshAll(true) }, 'Sync now'), h('button', { class: 'btn sm', onClick: async () => { const regs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of regs) await r.unregister(); const ks = await caches.keys(); for (const k of ks) await caches.delete(k); location.reload(); } }, 'Reinstall app files')));
+  return h('div', { class: 'card', 'data-fold': 'set.diag', 'data-shut': '1', 'data-note': `Broom ${VERSION}` }, h('div', { class: 'title' }, 'Diagnostics'), h('div', { class: 'kv' }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)])),
+    h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: () => refreshAll(true) }, 'Sync now'), h('button', { class: 'btn sm', onClick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Looking…'; const r = await checkNow(); b.disabled = false; b.textContent = 'Check for a new version'; toast(r === 'new' ? 'A new version is on its way' : r === 'offline' ? 'No connection just now' : 'You have the newest version', r === 'offline' ? 'err' : 'ok'); } }, 'Check for a new version'), h('button', { class: 'btn sm', onClick: async () => { const regs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of regs) await r.unregister(); const ks = await caches.keys(); for (const k of ks) await caches.delete(k); location.reload(); } }, 'Reinstall app files')));
 }
 function renderMore() {
   const s = S(), signed = G.isSignedIn();
-  const out = [h('h1', {}, 'Settings'), h('div', { class: 'card' }, uiPicker()), customiseCard()];
+  const out = [h('h1', {}, 'Settings'), h('div', { class: 'card', 'data-fold': 'set.ui', 'data-name': 'Look' }, uiPicker()), customiseCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
-  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
-    h('div', { class: 'small muted' }, 'Drive keeps Broom in step on all your devices and with your other apps (in Broom’s own folder), and brings your shifts from Opus. Calendar takes your events out of your free time and holds the chores you plan.'),
+  out.push(h('div', { class: 'card', 'data-fold': 'set.google' }, h('div', { class: 'title' }, 'Google', hint('About Google', ['Drive keeps Broom in step on all your devices and with your other apps (in Broom’s own folder), and brings your shifts from Opus.', 'Calendar takes your events out of your free time and holds the chores you plan.', 'Signing out signs out all your Citrus apps, on every device.'])),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
-      signed ? h('button', { class: 'btn', onClick: () => { const all = G.signOut(); saveWatch(null); render(); toast(all ? 'Signed out of Google in all your Citrus apps' : 'Signed out of Google', 'ok'); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } await G.init(cid.value.trim() || s.settings.clientId); const going = G.signIn(); renderSync(); await going; toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, 'Sign in with Google'),
+      signed ? h('button', { class: 'btn', onClick: () => { const all = G.signOut(); saveWatch(null); render(); toast(all ? 'Signed out of Google in all your Citrus apps' : 'Signed out of Google', 'ok'); } }, 'Sign out of all Citrus apps') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } await G.init(cid.value.trim() || s.settings.clientId); const going = G.signIn(); renderSync(); await going; toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null),
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
@@ -643,24 +664,23 @@ function renderMore() {
       h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Broom anyway? Opus's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Broom keeps its files in My Apps/hub/calamansi/.')))));
   if (signed) {
     const cals = rt.calendars, writable = cals.filter(c => /owner|writer/.test(c.accessRole || 'owner'));
-    out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Calendars'),
+    out.push(h('div', { class: 'card', 'data-fold': 'set.cals' }, h('div', { class: 'title' }, 'Calendars'),
       h('div', { class: 'tiny dim' }, 'Events in these calendars count as busy time.'),
       cals.length ? h('div', {}, ...cals.map(c => toggleRow(`${c.name}${c.primary ? ' (primary)' : ''}`, s.settings.calendarIds.includes(c.id), (on) => { store.update(x => ({ ...x, settings: { ...x.settings, calendarIds: on ? [...new Set([...x.settings.calendarIds, c.id])] : x.settings.calendarIds.filter(i => i !== c.id) } })); syncCalendar(true).then(render).catch(() => {}); }))) : h('div', { class: 'muted small' }, 'Sync to load calendars'),
       writable.length ? h('div', { class: 'field', style: { marginTop: '8px' } }, h('label', {}, 'Put planned chores on'), h('select', { onChange: (e) => store.update(x => ({ ...x, settings: { ...x.settings, planCalendarId: e.target.value } })) }, writable.map(c => h('option', { value: c.id, selected: (s.settings.planCalendarId || 'primary') === c.id || (c.primary && s.settings.planCalendarId === 'primary') }, c.name)))) : null,
       h('div', { class: 'field' }, h('label', {}, 'Alarm before a planned chore'), h('select', { onChange: (e) => store.update(x => ({ ...x, settings: { ...x.settings, alarmPlan: +e.target.value } })) }, [[0, 'No alarm'], [5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour']].map(([v, l]) => h('option', { value: v, selected: (s.settings.alarmPlan ?? 10) === v }, l)))),
-      h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Daily backups'), h('button', { class: 'btn sm', onClick: repairSheet }, '🩺 Check Drive'))));
+      h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: backupsSheet }, 'Daily backups'), h('button', { class: 'btn sm', onClick: repairSheet }, 'Check Drive'))));
   }
-  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'Broom owns home: chores (shared with flatmates), household supplies, the flat and bills. Food is in Zest and the car in Vehicular. Broom writes its status.json (what Citrus shows: your chores due, supplies to buy, bills as dated tasks) and reads Opus’s shifts, Citrus’s plan, and Zest’s and Vehicular’s status for the cards on Today. It never writes into another app’s files.'),
+  out.push(h('div', { class: 'card', 'data-fold': 'set.apps' }, h('div', { class: 'title' }, 'Your apps', hint('What the apps share', 'Broom owns home: chores (shared with flatmates), household supplies, the flat and bills. Food is in Zest and the car in Vehicular. Broom writes its status.json (what Citrus shows: your chores due, supplies to buy, bills as dated tasks) and reads Opus’s shifts, Citrus’s plan, and Zest’s and Vehicular’s status for the cards on Today. It never writes into another app’s files.')),
     R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}.` : 'Shifts: sign in to read them from Opus.'),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, '🍊 Open Opus'), h('a', { class: 'btn sm', href: OT.zestLink('today') }, '🍋 Open Zest'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, '🚗 Open Vehicular'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, 'Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=calamansi`, target: '_blank', rel: 'noopener' }, 'Opus'), h('a', { class: 'btn sm', href: OT.zestLink('today') }, 'Zest'), h('a', { class: 'btn sm', href: OT.autolimeLink('dash') }, 'Vehicular'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(diagnosticsCard());
-  out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
+  out.push(h('div', { class: 'card', 'data-fold': 'set.backup' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, '⬆ Restore or import')); })(),
-      preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
-      signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring chores over from Citrus') : null,
+      h('button', { class: 'btn', onClick: downloadBackup }, 'Backup'),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, 'Restore or import')); })(),
+      preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, 'Undo restore') : null,
+      signed ? h('button', { class: 'btn', onClick: migrateNow }, 'Bring chores over from Citrus') : null,
       oldCopyButton(),
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
     h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Broom ${VERSION} · Home & daily life · your data lives in this browser and your own Google Drive.`)));
@@ -676,7 +696,7 @@ function oldCopyButton() {
       h('p', { class: 'small' }, `Broom still holds the copy you moved to Zest and Vehicular: ${OLD_PARTS.map(k => [k, Object.keys(s[k] || {}).length]).filter(x => x[1]).map(([k, c]) => `${c} ${k === 'pantry' ? 'fridge items' : k === 'shopping' ? 'list items' : k}`).join(', ') || 'settings'}.`),
       h('p', { class: 'small muted' }, 'Zest and Vehicular are not touched. A copy of Broom as it is now goes to Drive first, and you can Undo.'),
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn danger grow', onClick: () => { close(); clearOldCopy(); } }, 'Clear it'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep it for now'))]);
-  } }, `🧹 Clear the old kitchen & car copy`);
+  } }, 'Clear the old kitchen and car copy');
 }
 function clearOldCopy() {
   const before = S(); backupBefore('clear-old-kitchen-car');
@@ -690,7 +710,7 @@ function eraseSheet() {
   const { close } = sheet([h('h2', {}, 'Erase Broom on this device?'),
     h('p', { class: 'small' }, `This removes Broom's data from this browser only: chores, supplies, flatmates, bills, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, 'Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 function toggleRow(label, on, cb) {
   const t = h('button', { class: `toggle ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onClick: () => { on = !on; t.classList.toggle('on', on); t.setAttribute('aria-checked', on ? 'true' : 'false'); cb(on); } });

@@ -19,7 +19,7 @@ const prelude = (o) => `<base href="${base}docs/"><script>(() => { const o = ${J
   const mem = () => { const m = new Map(); return new Proxy({ getItem: (k) => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); }, clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (t, k) => m.has(k) ? { value: m.get(k), enumerable: true, configurable: true } : undefined }); };
   for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { value: mem() });
   Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
-  Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => {}, getRegistrations: async () => [] } }); Object.defineProperty(navigator, 'locks', { value: undefined });
+  Object.defineProperty(navigator, 'serviceWorker', { value: Object.assign(new EventTarget(), { controller: null, register: async () => Object.assign(new EventTarget(), { waiting: null, installing: null, update: async () => {} }), getRegistrations: async () => [] }) }); Object.defineProperty(navigator, 'locks', { value: undefined });
   for (const k of ['pushState', 'replaceState']) { const f = history[k].bind(history); history[k] = (s) => f(s, ''); }
   if (o.at) { const R = Date, d = new R(o.at).getTime() - R.now(); window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + d); } static now() { return R.now() + d; } }; }
   const tell = (t) => parent.postMessage({ lab: String(t) }, '*'); window.LAB.say = tell;

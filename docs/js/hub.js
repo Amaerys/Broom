@@ -19,7 +19,7 @@ const weekStart = (now) => keyOf(addDays(startOfDay(now), -now.getDay()));
 /** The chore line Citrus shows: "Laundry · 2 days overdue". */
 function choreLine(c, now) {
   const late = C.daysLate(c, now), planned = c.next && c.next.date >= keyOf(now);
-  return { title: c.title, icon: c.icon, late: c.lastDone ? Math.max(0, late) : 0, status: planned ? `planned ${c.next.date === keyOf(now) ? 'today' : c.next.date} ${hm(c.next.start)}` : !c.lastDone ? 'due now' : late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'due today' : `due in ${plural(-late, 'day')}`, ...(planned ? { planned: { date: c.next.date, start: hm(c.next.start) } } : {}) };
+  return { title: c.title, icon: 'chore', late: c.lastDone ? Math.max(0, late) : 0, status: planned ? `planned ${c.next.date === keyOf(now) ? 'today' : c.next.date} ${hm(c.next.start)}` : !c.lastDone ? 'due now' : late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'due today' : `due in ${plural(-late, 'day')}`, ...(planned ? { planned: { date: c.next.date, start: hm(c.next.start) } } : {}) };
 }
 
 /** The due dates Citrus puts on your phone's calendar: every bill and renewal up to 400 days ahead, the next three times for a
@@ -61,17 +61,18 @@ export function buildStatus(s, now = new Date()) {
   if (bills.length) metrics.push({ key: 'bills-due', label: 'Bills due', value: bills.length, goal: 0, unit: 'bills', date: t });
 
   const nextChore = due[0]?.c || null;
-  const next = nextChore ? { title: `${nextChore.icon} ${nextChore.title}`, minutes: nextChore.mins } : null;
+  const next = nextChore ? { title: nextChore.title, icon: 'chore', minutes: nextChore.mins } : null;
   const base = SITE_URL;
   const actions = [
-    { id: 'today', label: 'Today at home', url: `${base}#today`, icon: '🧹' },
-    { id: 'chores', label: 'Chores', url: `${base}?do=chores`, icon: '🧹', minutes: 2 },
-    { id: 'supplies', label: 'Household supplies', url: `${base}?do=supplies`, icon: '🧴', minutes: 1 },
-    { id: 'flat', label: 'The flat', url: `${base}?do=flat`, icon: '🏠', minutes: 2 },
-    { id: 'bills', label: 'Bills', url: `${base}?do=bills`, icon: '🧾', minutes: 2 },
+    { id: 'today', label: 'Today at home', url: `${base}#today`, icon: 'chore' },
+    { id: 'rescue', label: 'Ten-minute rescue', url: `${base}?do=rescue`, icon: 'chore', minutes: 10 },
+    { id: 'chores', label: 'Chores', url: `${base}?do=chores`, icon: 'chore', minutes: 2 },
+    { id: 'supplies', label: 'Household supplies', url: `${base}?do=supplies`, icon: 'supply', minutes: 1 },
+    { id: 'flat', label: 'The flat', url: `${base}?do=flat`, icon: 'people', minutes: 2 },
+    { id: 'bills', label: 'Bills', url: `${base}?do=bills`, icon: 'bill', minutes: 2 },
   ];
   return {
-    app: 'calamansi', title: 'Broom', icon: '🧹', color: '#e2714f', url: base, contract: CONTRACT,
+    app: 'calamansi', title: 'Broom', icon: 'chore', color: '#e2714f', url: base, contract: CONTRACT,
     updatedAt: now.toISOString(),
     drive: { byTag: true },   // finds its folders by tag (claude/drive-layout.md): Citrus may move them into Citrus/…
     summary: bits.join(' · ').slice(0, 140),

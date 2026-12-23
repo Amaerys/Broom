@@ -21,7 +21,7 @@ export const waitingWhy = () => (typeof navigator !== 'undefined' && navigator.o
  */
 export async function place(c, slot) {
   const s = store.get(), calendarId = s.settings?.planCalendarId || s.settings?.calendarIds?.[0] || 'primary', d = fromKey(slot.key), k = key();
-  const payload = { title: `${c.icon} ${c.title}`, start: atMin(d, slot.start), end: atMin(d, slot.end), description: 'Planned by Broom around your shifts.', tag: 'chore', reminders: reminders(s) };
+  const payload = { title: c.title, start: atMin(d, slot.start), end: atMin(d, slot.end), description: 'Planned by Broom around your shifts.', tag: 'chore', reminders: reminders(s) };
   const next = { date: slot.key, start: slot.start, mins: slot.end - slot.start, calendarId, key: k, eventId: '' };
   if (live()) {
     try { const ev = await G.createEvent(calendarId, { ...payload, key: k }); return { next: { ...next, eventId: ev?.id || '', calendarId: ev?.calendarId || calendarId }, how: 'cal' }; }

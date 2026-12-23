@@ -9,21 +9,25 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - `docs/js/app.js`: start, tabs, sheets, search, sync loop, calendar, backups, Settings, deep links (`?do=`), `VERSION`.
 - Rules without a screen: `chores.js` (due dates, turns, planner, `STARTERS`, fresh start), `house.js` (flatmates, supplies), `life.js` (bills, renewals, `PAPER_PRESETS`), `day.js` and `roster.js` (what a shift means at home), `custom.js` (card order).
 - Screens: `today-ui.js` (Today), `home-ui.js` (Chores, Supplies, The flat), `life-ui.js` (Bills).
+- The flat as a picture: `rooms.js` (rooms in `settings.house.rooms`, which chore belongs where, how dusty), `flat-art.js` (pure SVG strings), `flat-ui.js`. The rescue: `rescue.js` (jobs and the planner, kept in `settings.rescue`), `rescue-ui.js` (list, running screen; a running one is kept on the device).
+- Small shared parts: `art.js` (every picture; `pic(icon, size)`), `seventies.js` (the family's drawings, never edit here), `fold.js` (`data-fold="id"` on a card gives it the corner), `hint.js` (the "?"), `hold.js` (hold, right click, swipe), `menu.js` (what a hold opens), `keep.js` (what a screen remembers), `updates.js` (a new release takes over quietly).
 - `chores-cal.js`: one calendar copy per planned chore. `others.js`: links and cards for Zest and Vehicular. `hub.js`: what Citrus reads. `store.js`: state, clean-up, merge. `google.js`: sign-in, Drive, calendar. `migrate.js`: once, from Citrus.
-- `docs/sw.js`: offline copy. `tools/icons.mjs` redraws the PNG icons from `docs/icons/icon.svg`.
+- `docs/sw.js`: the app starts from the device; a release is fetched whole, checked file by file and only then takes over. `tools/icons.mjs` redraws the PNG icons from `docs/icons/icon.svg`.
 
 ## 3. Run, test, release
 - Look at it: `cd docs && python3 -m http.server 8080`, open http://localhost:8080/.
+- `start`, `smoke`, `taps` and `hub` press the screens of 2.4 and were not run for 3.0 (no Playwright where it was written): bring their selectors up to date the next time a browser is at hand; `walk`, `rooms`, `updates` and `calamansi` cover 3.0.
+- No browser at hand: `JSDOM_DIR=/folder/with/jsdom node test/walk.mjs` walks the whole app with made-up data and checks that a 2.4 device keeps everything; push a branch with `[skip ci]` and open `/lab?ref=<commit>&w=390&seed=busy&ui=paper&view=today` on the live site to see it (write `#` in `do=` as `%23`).
 - Test: `bash test/all.sh`. It must pass before every release. Browser tests need Playwright (path at the top of `test/helpers.mjs`), pin the clock (`page.clock.install`) and run in Asia/Riyadh. `test/taps.mjs` guards the short paths, `test/hub.mjs` the sync. `tools/check-imports.mjs` must stay green: every named import and `X.name` must exist.
-- Release: raise `VERSION` in `docs/js/app.js` and `version` in `package.json`, run `sh scripts-bump.sh` (module list and cache name in `docs/sw.js`; without it devices keep old files), commit, push to main. Cloudflare Workers Builds deploys every push to main (Worker `broom`, `wrangler.jsonc`).
+- Release: raise `VERSION` in `docs/js/app.js` and `version` in `package.json`, run `sh scripts-bump.sh` after the last edit (the sum of every file in `docs/sw.js` and the release's name in `index.html`; with a wrong sum no device ever takes the release), commit, push to main. Cloudflare Workers Builds deploys every push to main (Worker `broom`, `wrangler.jsonc`).
 - Check: on GitHub open the latest commit and look for the "Workers Builds" check; then Settings in the app shows the version.
 - Go back: Cloudflare > the Worker > Deployments > Rollback, or `git revert` and push.
 - Seminal upgrades also go in the App Building Master Log (skill: app-master-log).
 
 ## 4. Data
-- Device: localStorage only (no IndexedDB): `calamansi.state.v1`, `calamansi.state.v1.bak`, `calamansi.state.corrupt.<time>`, `calamansi.preRestore`, `calamansi.shifts`, `calamansi.hub`, `calamansi.events`, `calamansi.ui`, `calamansi.google`, `calamansi.drive.*`.
+- Device: localStorage only (no IndexedDB): `calamansi.state.v1`, `calamansi.state.v1.bak`, `calamansi.state.corrupt.<time>`, `calamansi.preRestore`, `calamansi.shifts`, `calamansi.hub`, `calamansi.events`, `calamansi.ui`, `calamansi.view` (filters and parts), `calamansi.folded`, `calamansi.run` (a rescue that is running), `calamansi.google`, `calamansi.drive.*`.
 - Drive: the folder tagged `appProperties.citrusApp = calamansi` (the old `My Apps/hub/calamansi` is only the fallback). In it: `state.json` (everything, one file), `status.json`, `backups/` (newest 14 days and copies before risky steps). Only Broom's own folder is ever created, and tagged at once. Contract: `HUB.md` in the Citrus repo; layout: project doc `claude/drive-layout.md`.
-- Records: `chores` {title, icon, every (days), mins, lastDone, hist, turns, doneBy: [[date, who]], next {date, start, mins, eventId}}, `supplies` {name, icon, level: ok|low|out, lowAt, bought, shared}, `bills` {title, kind: bill|renewal|subscription, amount, every (months, 0 = once), due, day, remind, autopay, paid, note}, `settings.house.people` (names only). Each carries `at`, the edit time that decides merges. `recipes`, `meals`, `pantry`, `shopping`, `cars` are the old kitchen and car records, kept as a fallback; the owner can clear them in Settings.
+- Records (a chore may also have room, once, snooze (not before), note; `icon` is a drawing's key or an old emoji, which stays as it was saved and is only shown as its drawing): `chores` {title, icon, every (days), mins, lastDone, hist, turns, doneBy: [[date, who]], next {date, start, mins, eventId}}, `supplies` {name, icon, level: ok|low|out, lowAt, bought, shared}, `bills` {title, kind: bill|renewal|subscription, amount, every (months, 0 = once), due, day, remind, autopay, paid, note}, `settings.house.people` (names only). Each carries `at`, the edit time that decides merges. `recipes`, `meals`, `pantry`, `shopping`, `cars` are the old kitchen and car records, kept as a fallback; the owner can clear them in Settings.
 - One owner per kind: chores, supplies, bills and flatmates here. Read, never written: Opus `shifts.json`, Citrus `plan.json` (blocks with `app: "calamansi"`), `status.json` of Zest and Vehicular, and once Citrus `state.json` (chores, with a backup before and Undo).
 - Citrus reads `status.json` (contract 2, `drive.byTag`): summary, next, inbox (bills as dated tasks), metrics, `dates` (`hub.js buildDates`, bills and renewals for the owner's phone's calendar), `extra` {chores, supplies.need, bills}. Zest puts `extra.supplies.need` on its list; what it reports in `extra.shopping.bought` stocks the supply here.
 
@@ -36,6 +40,9 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - UI: plain English, dd/mm/yyyy, metric, SAR. The owner works 12-hour shifts, days and nights.
 
 ## 6. Known traps
+- No emoji anywhere on a screen or in what other apps read: the owner's rule. A picture comes from `pic()`, a line for a message or the calendar simply has none (`plain()`).
+- `node tools/css-prune.mjs --write` drops rules whose classes no script names; build class names so that the word or its start can be found.
+- An update must not reload while Google's answer or a `?do=` link is being handled: `startUpdates` waits for both.
 - `addChore`, `saveBill` and the supply functions rebuild a record from known fields: a new field not added there is silently lost.
 - While nothing is set up Today shows small jobs (`STARTERS`, `addPlanned` finds a day off) and the dates that matter (passport, iqama, SCFHS). The card stays for the visit once touched, so it doesn't vanish under the owner's thumb.
 - After a long gap `stale` chores are never counted as overdue; "Fresh start" spreads them.
@@ -59,5 +66,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - "Rota not loaded": Opus must have written `shifts.json`; `roster.js`, `calamansi.shifts`.
 
 ## Changes
+- 3.0 (23/12/2026): the flat as a picture, the rescue, drawn pictures instead of emoji, cards that fold, "?" for explanations, hold and swipe, one-time chores, "not now", rooms, filters that stay, a "+" beside the tabs, updates that never mix two releases. `test/walk.mjs`, `test/updates.mjs`.
+- 2.4.1: the family's Google sign-in from the top button.
 - 2.4 (23/12/2026): what you bought is one tap on Today; new chore, supply and flatmate open ready to type and save on Enter; full-size supply buttons with the right words; sheets stay above the keyboard; faster start on a weak signal. `test/taps.mjs`.
 - 2.3 (23/12/2026): a useful first screen, a calm return, dates for Citrus. `test/start.mjs`.

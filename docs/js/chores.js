@@ -2,33 +2,34 @@
 // Brought over from Citrus Maxima (chores.js, 16/11/2026); your shifts now come from Mandarin through day.js.
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';
 import { meState, shiftOn } from './day.js';
+import { isKey as isArt } from './art.js';
 
 export const PRESETS = [
-  { title: 'Room cleaning', icon: '🧹', every: 7, mins: 60 },
-  { title: 'Laundry', icon: '🧺', every: 4, mins: 120 },
-  { title: 'Change bed sheets', icon: '🛏️', every: 14, mins: 20 },
-  { title: 'Groceries', icon: '🛒', every: 7, mins: 60 },
-  { title: 'Bathroom deep clean', icon: '🚿', every: 14, mins: 45 },
-  { title: 'Clear out the fridge', icon: '🧊', every: 7, mins: 15 },
-  { title: 'Take the bins out', icon: '🗑️', every: 3, mins: 10 },
-  { title: 'Water the plants', icon: '🪴', every: 4, mins: 10 },
-  { title: 'Iron scrubs / clothes', icon: '👔', every: 7, mins: 40 },
-  { title: 'Clean the air fryer', icon: '🍟', every: 7, mins: 15 },
+  { title: 'Room cleaning', icon: 'broom', every: 7, mins: 60 },
+  { title: 'Laundry', icon: 'basket', every: 4, mins: 120 },
+  { title: 'Change bed sheets', icon: 'bed', every: 14, mins: 20 },
+  { title: 'Groceries', icon: 'cart', every: 7, mins: 60 },
+  { title: 'Bathroom deep clean', icon: 'shower', every: 14, mins: 45 },
+  { title: 'Clear out the fridge', icon: 'fridge', every: 7, mins: 15 },
+  { title: 'Take the bins out', icon: 'bin', every: 3, mins: 10 },
+  { title: 'Water the plants', icon: 'plant', every: 4, mins: 10 },
+  { title: 'Iron scrubs / clothes', icon: 'shirt', every: 7, mins: 40 },
+  { title: 'Clean the air fryer', icon: 'stove', every: 7, mins: 15 },
 ];
 /** To begin with: little jobs that fit a day off or the half hour after a 12-hour shift (hands-on minutes; the machine does the rest). */
 export const STARTERS = [
-  { title: 'Laundry', icon: '🧺', every: 4, mins: 15, why: 'scrubs clean before the next stretch' },
-  { title: 'Take the bins out', icon: '🗑️', every: 3, mins: 5, why: 'on the way to the car' },
-  { title: 'Change bed sheets', icon: '🛏️', every: 14, mins: 10, why: 'every second week' },
-  { title: 'Floor and desk', icon: '🧹', every: 7, mins: 25, why: 'one song list' },
-  { title: 'Bathroom', icon: '🚿', every: 14, mins: 25, why: 'every second week' },
+  { title: 'Laundry', icon: 'basket', every: 4, mins: 15, why: 'scrubs clean before the next stretch' },
+  { title: 'Take the bins out', icon: 'bin', every: 3, mins: 5, why: 'on the way to the car' },
+  { title: 'Change bed sheets', icon: 'bed', every: 14, mins: 10, why: 'every second week' },
+  { title: 'Floor and desk', icon: 'broom', every: 7, mins: 25, why: 'one song list' },
+  { title: 'Bathroom', icon: 'shower', every: 14, mins: 25, why: 'every second week' },
 ];
 export const LIMITS = { every: [1, 365], mins: [5, 480], title: 50 };
 const uid = () => 'c' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 const isKey = (v) => /^\d{4}-\d\d-\d\d$/.test(v || '');
-/** First user-perceived character: slice() would split ZWJ emoji such as 🧑‍🍳 into broken halves. */
-export function firstGrapheme(v, fallback = '🏠') {
-  const t = String(v || '').trim(); if (!t) return fallback;
+/** A saved icon: the key of a drawing (art.js), or the first user-perceived character of an older one (slice() would split joined emoji into broken halves). */
+export function firstGrapheme(v, fallback = 'home') {
+  const t = String(v || '').trim(); if (!t) return fallback; if (isArt(t)) return t;
   try { if (typeof Intl !== 'undefined' && Intl.Segmenter) { for (const g of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)) return g.segment.slice(0, 16); } } catch {}
   return Array.from(t).slice(0, 2).join('');
 }
@@ -37,7 +38,7 @@ export function validate(c, s = null, now = new Date()) {
   const out = {}, t = String(c.title || '').trim(), ev = Number(c.every), mn = Number(c.mins);
   if (!t) out.title = 'Give it a name';
   else if (s && choreList(s).some(x => x.id !== c.id && x.title.toLowerCase() === t.toLowerCase())) out.dup = `You already have “${t}”`;
-  if (!Number.isFinite(ev) || ev < LIMITS.every[0] || ev > LIMITS.every[1] || ev !== Math.round(ev)) out.every = 'Every 1–365 days';
+  if (!c.once && (!Number.isFinite(ev) || ev < LIMITS.every[0] || ev > LIMITS.every[1] || ev !== Math.round(ev))) out.every = 'Every 1–365 days';
   if (!Number.isFinite(mn) || mn < LIMITS.mins[0] || mn > LIMITS.mins[1]) out.mins = '5–480 minutes';
   if (c.lastDone && isKey(c.lastDone) && c.lastDone > keyOf(now)) out.lastDone = 'Can’t be in the future';
   return out;
@@ -52,14 +53,16 @@ export function addChore(s, c, now = new Date()) {
     // flatmates (1.5): who takes turns ('me' = you, others are ids from settings.house.people) and who did each tick
     turns: Array.isArray(c.turns) ? [...new Set(c.turns.filter(x => typeof x === 'string' && x).map(x => x.slice(0, 20)))].slice(0, 8) : [],
     doneBy: Array.isArray(c.doneBy) ? c.doneBy.filter(x => Array.isArray(x) && isKey(x[0]) && typeof x[1] === 'string').map(x => [x[0], x[1].slice(0, 20)]).slice(-40) : [],
-    next: n && isKey(n.date) ? { date: n.date, start: Math.max(0, Math.min(1439, +n.start || 0)), mins: +n.mins || 0, eventId: String(n.eventId || ''), calendarId: String(n.calendarId || ''), key: String(n.key || '') } : null, at: Date.now() };   // every edit is a new edit time, so a merge keeps it
+    next: n && isKey(n.date) ? { date: n.date, start: Math.max(0, Math.min(1439, +n.start || 0)), mins: +n.mins || 0, eventId: String(n.eventId || ''), calendarId: String(n.calendarId || ''), key: String(n.key || '') } : null,
+    // 3.0: the room it is in, a day it waits for ("not before"), and one-off jobs (`every` is only a filler for them, so an older version still reads the record)
+    ...(c.room ? { room: String(c.room).slice(0, 40) } : {}), ...(isKey(c.snooze) ? { snooze: c.snooze } : {}), ...(c.once ? { once: true, every: 365 } : {}), ...(c.note ? { note: String(c.note).slice(0, 400) } : {}), at: Date.now() };   // every edit is a new edit time, so a merge keeps it
   return { ...s, chores: { ...(s.chores || {}), [id]: ch } };
 }
 export const updateChore = (s, id, patch) => s.chores?.[id] ? addChore(s, { ...s.chores[id], ...patch, id }) : s;
 export function deleteChore(s, id) { const chores = { ...(s.chores || {}) }; delete chores[id]; return { ...s, chores, deleted: { ...(s.deleted || {}), [`chore:${id}`]: Date.now() } }; }
 /** Ticked off by `who` (default: whoever's turn it is). A shared chore remembers who did it, so the turn moves on. */
 export const markDone = (s, id, date = keyOf(new Date()), who = null) => { const c = s.chores?.[id]; if (!c) return s; const by = who || whoseTurn(c); const hist = [...(c.hist || []), date];
-  return updateChore(s, id, { lastDone: c.lastDone && c.lastDone > date ? c.lastDone : date, hist, doneBy: [...(c.doneBy || []), [date, by]], next: null }); };
+  return updateChore(s, id, { lastDone: c.lastDone && c.lastDone > date ? c.lastDone : date, hist, doneBy: [...(c.doneBy || []), [date, by]], next: null, snooze: '' }); };
 /** "It was yesterday": move today's tick to another day (the history follows). */
 export const moveDone = (s, id, from, to) => { const c = s.chores?.[id]; if (!c) return s; const hist = [...(c.hist || []).filter(d => d !== from), to]; const last = hist.filter(isKey).sort().pop() || '';
   let moved = false; const doneBy = (c.doneBy || []).map(x => !moved && x[0] === from ? (moved = true, [to, x[1]]) : x);
@@ -94,7 +97,7 @@ export function addPlanned(s, c, { now = new Date(), busyOf = () => [] } = {}) {
   return best ? updateChore(s1, id, { next: { date: best.key, start: best.start, mins: c.mins } }) : s1;
 }
 /** Late by more than another whole round: nobody was counting (a month away), so no number of days and no red. */
-export const stale = (c, now = new Date()) => !!c.lastDone && daysLate(c, now) > Math.max(7, c.every);
+export const stale = (c, now = new Date()) => !!c.lastDone && !c.once && !c.snooze && daysLate(c, now) > Math.max(7, c.every);
 /** After a long gap: every stale chore of yours gets a new time on the days ahead instead of a pile today. */
 export function freshStart(s, opts = {}) {
   const now = opts.now || new Date(); let out = s;
@@ -108,13 +111,24 @@ export const doneSince = (s, since, { mineOnly = false } = {}) => Object.values(
   const by = (c.doneBy || []).filter(x => x[0] >= since), named = new Set(by.map(x => x[0]));
   return n + by.filter(x => x[1] === 'me').length + hist.filter(d => !named.has(d)).length; }, 0);
 /** Day the chore is due (never done → today). */
-export const dueDate = (c, now = new Date()) => c.lastDone ? addDays(fromKey(c.lastDone), c.every) : startOfDay(now);
+export const dueDate = (c, now = new Date()) => { const d = c.lastDone && !c.once ? addDays(fromKey(c.lastDone), c.every) : startOfDay(now), z = isKey(c.snooze) ? fromKey(c.snooze) : null; return z && (z > d || c.once) ? z : d; };
+/** A one-off job that is done: out of every list, kept two months for the history. */
+export const over = (c) => !!(c.once && c.lastDone);
+/** It wants doing today (its day has come, no time later this week was given to it, and it is not over). */
+export const isDue = (c, now = new Date()) => !over(c) && daysLate(c, now) >= 0 && !(c.next && c.next.date > keyOf(now));
+/** "Not now": it waits until that day, and nothing about when it was last done changes. */
+export const snooze = (s, id, date) => s.chores?.[id] ? updateChore(s, id, { snooze: date, next: null }) : s;
+/** The time it was given is now inside a shift or a night's sleep (a swap, a new rota): → the shift, or null. */
+export function clash(c, now = new Date()) {
+  if (!c.next || c.next.date < keyOf(now)) return null; const d = fromKey(c.next.date), a = c.next.start, b = a + (c.next.mins || c.mins), sh = shiftOn(d), y = shiftOn(addDays(d, -1));
+  if (sh.status === 'work' && a < sh.end && b > sh.start) return sh; return y.status === 'work' && y.end > 1440 && a < y.end - 1440 + 300 ? y : null;
+}
 /** How worn the chore is: 0 just done → 1 due (and more when late). Drawn as the bristle bar on its card. */
 export const wear = (c, now = new Date()) => c.lastDone ? Math.max(0, (startOfDay(now) - fromKey(c.lastDone)) / 864e5 / Math.max(1, c.every)) : 1;
 export const daysLate = (c, now = new Date()) => Math.round((startOfDay(now) - dueDate(c, now)) / 864e5);
 const planned = (c, now) => !!(c.next && c.next.date >= keyOf(now));
 /** Most urgent first: overdue (latest first), then planned (soonest first), then by due date — a title sort put bed sheets above overdue laundry. */
-export const choreList = (s, now = new Date()) => Object.values(s.chores || {}).map(c => ({ c, late: daysLate(c, now), p: planned(c, now) }))
+export const choreList = (s, now = new Date()) => Object.values(s.chores || {}).filter(c => !over(c)).map(c => ({ c, late: daysLate(c, now), p: planned(c, now) }))
   .sort((a, b) => ((b.late > 0) - (a.late > 0)) || (a.late > 0 && b.late > 0 ? b.late - a.late : 0) || (b.p - a.p) || (a.p && b.p ? (a.c.next.date + a.c.next.start / 1e4).localeCompare(b.c.next.date + b.c.next.start / 1e4) : 0) || (b.late - a.late) || a.c.title.localeCompare(b.c.title)).map(x => x.c);
 
 /** "When did you last do it?" answers for a new chore → a lastDone key (or '' = still unknown). */
@@ -159,7 +173,7 @@ export function rotaGaps(s, { now = new Date(), days = 10 } = {}) {
 }
 /** What is due soon or overdue, for the Today card and Citrus: only your turns (a flatmate's turn is theirs to see). A chore added in the last day with no "last done" yet waits on Home instead of flooding Today. */
 export function dueSoon(s, now = new Date(), within = 1, { all = false } = {}) {
-  return choreList(s, now).filter(c => (all || myTurn(c)) && (c.lastDone || c.next || +now - (c.at || 0) > 864e5)).map(c => ({ c, late: daysLate(c, now) }))
+  return choreList(s, now).filter(c => (all || myTurn(c)) && (c.lastDone || c.next || c.once || c.snooze || +now - (c.at || 0) > 864e5)).map(c => ({ c, late: daysLate(c, now) }))
     .filter(x => !(x.c.next && x.c.next.date > keyOf(addDays(now, 1)) && (!x.c.lastDone || stale(x.c, now))))   // given a time later this week: it can wait
-    .filter(x => x.late >= -within || (x.c.next && x.c.next.date === keyOf(now))).sort((a, b) => b.late - a.late);
+    .filter(x => x.late >= (x.c.snooze ? 0 : -within) || (x.c.next && x.c.next.date === keyOf(now))).sort((a, b) => b.late - a.late);
 }

@@ -1,76 +1,70 @@
-// Broom service worker: precached app shell, network-first with a short timeout, Google Fonts cached for offline.
-const CACHE = 'calamansi-ec5bce6c1b';
+// Broom service worker: the app starts from this device, at once and whole. A release is fetched in the background, checked file by
+// file against the list below, and takes over only when all of it is here: a start never mixes two releases (in the minute after a deploy
+// Cloudflare may still answer with old files beside new ones; before that could give an empty screen).
+const CACHE = 'calamansi-7d85005fbf';
 const FONTS = 'calamansi-fonts-v1';   // kept across releases: font files are immutable, no need to fetch them again
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap';
-// Without these the app cannot start offline: install fails (and the old worker stays) if one is missing.
-// The page is cached as ./ only, never as index.html: Cloudflare answers /index.html with a redirect to /, and a cached redirect breaks navigations.
-const CORE = ['./', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
-// Everything else in docs/js (scripts-bump.sh writes it from the folder). Fetched one by one so a
-// file that was renamed or merged away does not block the install; it just is not cached.
-const JS = ['backup-check','chores-cal','chores','custom','day','google','home-ui','house','hub','life-ui','life','migrate','others','quiet','roster','store-alerts','store','today-ui'];
-const ASSETS = [...JS.map(f => `./js/${f}.js`), './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png'];
-const NET_TIMEOUT = 2500;   // on weak signal ("lie-fi") serve the cached shell after 2.5 s instead of hanging on the fetch
-let weakUntil = 0;   // one file timed out: for 20 s the others come from the cache at once (each waiting its own 2.5 s, one import level after the other, made a start take 10 s and more)
-
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap';   // the same address as in index.html, or the headings have no font offline
+// Every file of the app and the start of its SHA-256 (scripts-bump.sh writes this line). The page is ./ and never index.html: Cloudflare
+// answers /index.html with a redirect (308) to /, and a cached redirect cannot open the app offline. It has no sum, because a proxy may add to it; it must carry the release's name instead.
+const FILES = { './': 'has:content="7d85005fbf"', './css/app.css': '1b417314eff8e587', './js/app.js': '7c31ad3150f721cd', './js/art.js': '336b3f517b12138c', './js/backup-check.js': '632a7a28ca4668ac', './js/chores-cal.js': '5af31b5304018d4b', './js/chores.js': 'b0294aa94d7691d2', './js/custom.js': '7eb74ef68fb9bd2a', './js/day.js': '669af46c94956a8e', './js/flat-art.js': '4ee1b5304dfc23d2', './js/flat-ui.js': 'a7554745d93c21b6', './js/fold.js': '086532ccc9ca3d3b', './js/google.js': 'f765d1559087d862', './js/hint.js': 'aa12c75c2f924fc2', './js/hold.js': '4649ac106020867c', './js/home-ui.js': 'beb60966cbec5946', './js/house.js': '841bdc9ea08f6d0a', './js/hub.js': '6577178e4047ec47', './js/keep.js': 'dfd0968e2e7b978c', './js/life-ui.js': '745349f0d3d2c2e2', './js/life.js': '34efd9525027a9d4', './js/menu.js': '783c7e77cc46098a', './js/migrate.js': '5f4339bf9bd0a0f8', './js/others.js': '14decf83dd56efa1', './js/quiet.js': '25d0aa0385c4a6a0', './js/rescue-ui.js': '8d08ae81b89ecaa3', './js/rescue.js': 'db3e304cedc01d80', './js/rooms.js': '631b04c2d633c107', './js/roster.js': 'c7c10c24469f75d9', './js/seventies.js': '3e47fb4b7f347ca2', './js/store-alerts.js': '5f0414d2eada3079', './js/store.js': 'ec100c7f76c69d12', './js/today-ui.js': 'eaf0a91b511ec732', './js/updates.js': '8778d8aae29931f5', './js/util.js': '7be433cd22393266', './icons/icon-192.png': 'a85299d98ba90b10', './icons/icon-512-maskable.png': 'fa5b193e8df48f61', './icons/icon-512.png': '881533b75d23469f', './icons/icon-dark.svg': 'deec182778a8c3c8', './icons/icon.svg': '90cc458de2041a66', './manifest.webmanifest': 'e642747ef136bb32' };
+const TRIES = 6, PAUSE = 1500;
+const here = new URL('./', self.location.href), keyOf = (url) => './' + new URL(url, here).pathname.slice(here.pathname.length);
+const isApp = (u) => /^\.\/(index\.html)?$/.test(keyOf(u.href));
 const isFont = (u) => u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
+const sum = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+// a sum, or 'has:…': words that must be in it (the page carries its release in a meta line)
+const right = async (res, want) => !want || (want.startsWith('has:') ? (await res.clone().text()).includes(want.slice(4)) : (await sum(await res.clone().arrayBuffer())) === want);
+
+/** One file of this release: from an older cache when it did not change, else from the network, again and again until it is the right one. */
+async function get(url, want, old) {
+  if (want) for (const c of old) { const r = await c.match(url); if (r && await right(r, want)) return r; }
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok && !r.redirected && await right(r, want)) return r; } catch {}
+    if (i + 1 >= TRIES) throw new Error(`This release is not complete yet: ${url}`);
+    await new Promise(res => setTimeout(res, PAUSE * (i + 1)));
+  }
+}
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const names = (await caches.keys()).filter(k => k.startsWith('calamansi-') && k !== FONTS && k !== CACHE), old = await Promise.all(names.map(k => caches.open(k)));
+    const all = await Promise.all(Object.entries(FILES).map(async ([url, want]) => [url, await get(url, want, old)]));   // one that is missing: the install fails, the old release stays, and the next start tries again
+    const c = await caches.open(CACHE); for (const [url, r] of all) await c.put(url, r);
+    await cacheFonts();
+  })());
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('calamansi-') && k !== CACHE && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// The open page says when: it has finished starting and nothing is being typed (updates.js).
+self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
 
 // Fonts: fetch the stylesheet (Google returns the right formats for this browser), cache it, and precache the latin
-// font files it names; other subsets (cyrillic, greek…) are cached the first time a page needs them. Best effort: never fails the install.
+// font files it names; other subsets are cached the first time a page needs them. Best effort: never fails the install.
 async function cacheFonts() {
   try {
-    const c = await caches.open(FONTS), res = await fetch(FONT_CSS, { mode: 'cors', credentials: 'omit' });
-    if (!res.ok) return; await c.put(FONT_CSS, res.clone());
-    const css = await res.text(), urls = [];
+    const c = await caches.open(FONTS), res = await fetch(FONT_CSS, { mode: 'cors', credentials: 'omit' }); if (!res.ok) return;
+    await c.put(FONT_CSS, res.clone()); const css = await res.text(), urls = [];
     for (const m of css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*@font-face\s*{[^}]*?url\(([^)]+)\)/g)) if (m[1] === 'latin') urls.push(m[2].replace(/['"]/g, ''));
     if (!urls.length) for (const m of css.matchAll(/url\(([^)]+)\)/g)) urls.push(m[1].replace(/['"]/g, ''));   // no subset comments: take all
     await Promise.all([...new Set(urls)].map(async u => { if (!(await c.match(u))) { const r = await fetch(u, { mode: 'cors', credentials: 'omit' }); if (r.ok) await c.put(u, r); } }));
   } catch { /* offline at install time: fonts get cached on first online use instead */ }
 }
-
-self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    await c.addAll(CORE);
-    await Promise.all(ASSETS.map(u => c.add(u).catch(() => {})));
-    await cacheFonts();
-    await self.skipWaiting();
-  })());
-});
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-
 // Fonts: cache first (they never change at a given URL); the stylesheet is refreshed in the background so a new font version arrives next time.
 async function fontResponse(req) {
   const c = await caches.open(FONTS), hit = await c.match(req, { ignoreVary: true });
-  const get = () => fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; });
-  if (hit) { if (new URL(req.url).hostname === 'fonts.googleapis.com') get().catch(() => {}); return hit; }
-  return get().catch(() => Response.error());
+  const fromNet = () => fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; });
+  if (hit) { if (new URL(req.url).hostname === 'fonts.googleapis.com') fromNet().catch(() => {}); return hit; }
+  return fromNet().catch(() => Response.error());
 }
-
-// Network first so a new release shows up at once; the cache is the offline (or slow-network) fallback.
-// Only successful same-origin GETs are cached; only page navigations fall back to the app shell.
-async function shellResponse(e) {
-  const req = e.request, cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : undefined));
-  // cache: 'no-cache' revalidates with the server, so a browser cache can't serve last release's files
-  let saved; const net = fetch(req, { cache: 'no-cache' }).then(r => {
-    if (r.ok && r.type === 'basic') { const copy = r.clone(); saved = caches.open(CACHE).then(c => c.put(req, copy)); }
-    return r;
-  });
-  let answered = false; net.then(() => { answered = true; }, () => { answered = true; });
-  // keep the worker alive until a late network answer has refreshed the cache, even after the cached copy was served
-  e.waitUntil(net.then(() => saved, () => {}).catch(() => {}));
-  // race the network against a timer; on timeout use the cache if it has the file, otherwise keep waiting for the network
-  const weak = Date.now() < weakUntil, slow = new Promise(res => setTimeout(res, weak ? 0 : NET_TIMEOUT)).then(() => { if (!answered && !weak) weakUntil = Date.now() + 20000; return cached(); });
-  try {
-    return await Promise.race([net, slow.then(r => r || net)]);
-  } catch {
-    return (await cached()) || Response.error();
-  }
+// The app itself: this release's files from this device; the network only when one is gone. Whatever the address says (?do=…), the page is
+// asked for without its query.
+async function shellResponse(key) {
+  const c = await caches.open(CACHE), hit = await c.match(key); if (hit) return hit;
+  try { const r = await fetch(new Request(key)); if (r.ok && !r.redirected && await right(r, FILES[key])) await c.put(key, r.clone()); return r; } catch { return Response.error(); }
 }
-
 self.addEventListener('fetch', e => {
-  const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET') return;
+  const req = e.request, url = new URL(req.url); if (req.method !== 'GET') return;
   if (isFont(url)) return e.respondWith(fontResponse(req));
   if (url.origin !== location.origin) return;   // Google APIs, sign-in: straight to the network
-  e.respondWith(shellResponse(e));
+  const key = req.mode === 'navigate' && isApp(url) ? './' : keyOf(req.url); if (key in FILES) e.respondWith(shellResponse(key));
 });
