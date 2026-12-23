@@ -16,6 +16,7 @@ import { rescueCard } from './rescue-ui.js';
 import * as MU from './memory-ui.js';
 import * as MM from './memory.js';
 import { oneboxCard } from './onebox-ui.js';
+import { machineCard, runningLists } from './lists-ui.js';
 
 let ctx = null;
 export function initToday(c) { ctx = c; }
@@ -126,6 +127,6 @@ export function renderToday() {
   const cards = order.map(id => { try { return make[id]?.(); } catch (e) { console.error(id, e); return h('div', { class: 'card warn tiny' }, `This card could not be shown (${String(e.message).slice(0, 60)})`); } }).filter(Boolean);
   const calm = !fresh && !back && !HU.todayCard() && !HO.neededByMe(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
   const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
-  const box = oneboxCard(); if (box) cards.unshift(box);
+  cards.splice(danger ? 1 : 0, 0, ...[machineCard(), oneboxCard(), runningLists()].filter(Boolean));
   return [head, ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
 }
