@@ -1540,3 +1540,25 @@ nav.tabs button.active::after, .cal .day.today::before { width: 9px; height: 9px
 .bm-floor-t { font-weight: 800; font-size: 17px; margin-bottom: 2px; }
 :root:not([data-ui="arcade"]) .bm-floor-t { font-family: var(--display); letter-spacing: -.02em; }
 @media (prefers-reduced-motion: reduce) { .bm-sweep { display: none; } .card.chore.just-swept { animation: none; } }
+
+/* ═══ 2.3: phone fixes and the start ═══ */
+/* the bubbly buttons' side padding squeezed the top-bar icons to 10 px */
+:root .topbar .btn.icon, :root[data-shape="bubbly"]:not([data-ui="arcade"]) .topbar .btn.icon { width: 44px; height: 44px; min-height: 44px; padding: 0; background: transparent; }
+.topbar .btn.icon svg { width: 22px; height: 22px; flex: none; }
+/* 2 · the corner: a folded dog-ear whose underside is bristles (the little tuft read as a stray scribble) */
+:root:not([data-ui="arcade"]) .view > .card, :root:not([data-ui="arcade"]) .view > div:not(.card) > .card { border-top-right-radius: 0; }
+:root .view > .card::after, :root .view > div:not(.card) > .card::after, :root[data-theme="dark"] .view > .card::after, :root[data-theme="dark"] .view > div:not(.card) > .card::after { top: -2px; right: -2px; width: 25px; height: 25px; border-radius: 0 0 0 9px; box-shadow: -1px 2px 3px rgba(120, 50, 20, .18);
+  background: linear-gradient(225deg, var(--bg) 0 50%, transparent 50.5%), repeating-linear-gradient(225deg, var(--sig) 0 2.4px, var(--sig-deep) 2.4px 3.4px); }
+:root[data-ui="arcade"] .view .card::after { display: none; }
+/* the start: rows for thumbs, + turns to ✓ with the day it found */
+.st-card { background: linear-gradient(180deg, color-mix(in srgb, var(--sig) 9%, var(--card)), var(--card) 60%) !important; }
+.st-rows { display: grid; gap: 8px; margin-top: 12px; }
+.st-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border-radius: 16px; background: var(--card2); border: 1.5px solid transparent; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.st-row .grow > * { display: block; } .st-row b { font-size: 15.5px; } .st-row.on { border-color: var(--sig); background: color-mix(in srgb, var(--sig) 14%, var(--card)); }
+.st-ic { font-size: 22px; width: 30px; text-align: center; } .st-add { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; background: var(--card); color: var(--sig-deep); } .st-row.on .st-add { background: var(--sig); color: #fff; }
+:root[data-ui="arcade"] .st-row, :root[data-ui="arcade"] .st-add { border-radius: 3px; }
+.td-else { text-align: center; padding: 6px 0 16px; } .td-else a { color: inherit; font-weight: 700; display: inline-block; padding: 10px 0; }
+.lf-days .chip { min-width: 48px; justify-content: center; text-align: center; } .lf-more { padding: 12px 0; cursor: pointer; }
+@media (pointer: coarse) { .chip { min-height: 42px; } .btn { min-height: 44px; } }
+@media (max-width: 480px) { .tiny { font-size: 13px; } }
+.toast, :root[data-ui] .toast { background: var(--card); color: var(--text); opacity: 0; } .toast.show, :root[data-ui] .toast.show { opacity: 1; }
