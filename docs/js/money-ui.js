@@ -50,13 +50,14 @@ export function costSheet(x = null, preset = {}) {
 }
 const drop = (x) => { const before = S(); ctx.update(s => CO.removeCost(s, x.id)); ctx.render(); toast(`${x.title} removed`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
 function settleSheet(x) { const box = ctx.sheet([h('h2', {}, 'Paid back'), h('p', {}, `${CO.name(S(), x.paidBy)} to ${x.to === 'me' ? 'you' : CO.name(S(), x.to)}: ${CO.sar(CO.hal(x.amount))} SAR, ${fmtDate(fromKey(x.date))}`), h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn danger', onClick: () => { box.close(); drop(x); } }, 'Remove it'))]); box.box.classList.add('mm-sheet'); }
-/** A shared bill is paid: how much it was this time and who paid, then it is a cost for the ones who share it. */
-export function payShared(b) {
-  const amt = amountIn(b.amount), paid = whoPicker([b.payer || 'me'], { one: true }), out = h('div', { class: 'mo-each' }), sum = () => { const t = CO.hal(amt.value); out.textContent = t ? `${CO.sar(Math.ceil(t / b.split.length))} SAR each, for ${b.split.length}` : ''; }; amt.addEventListener('input', sum); sum();
+/** A shared bill, or one that changes each time, is paid: how much it was this time and who paid, then it is a cost for the ones who share it. */
+export function payAsk(b) {
+  const shared = b.split?.length > 1, was = (b.amounts || []).slice(-3).map(a => CO.sar(CO.hal(a[1]))).reverse();
+  const amt = amountIn(b.amount), paid = whoPicker([b.payer || 'me'], { one: true }), out = h('div', { class: 'mo-each' }), sum = () => { const t = CO.hal(amt.value); out.textContent = t && shared ? `${CO.sar(Math.ceil(t / b.split.length))} SAR each, for ${b.split.length}` : was.length ? `Before: ${was.join(', ')} SAR` : ''; }; amt.addEventListener('input', sum); sum();
   const go = () => { if (!CO.hal(amt.value)) return amt.focus(); const before = S(), who = paid.value()[0], now = new Date(), id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), a = CO.hal(amt.value) / 100;
-    ctx.update(s => { let o = L.payBill(s, b.id, now); o = L.updateBill(o, b.id, { amount: a, payer: who }); return CO.saveCost(o, { id, title: b.title, icon: b.icon, amount: a, paidBy: who, who: b.split, bill: b.id }); }); box.close(); ctx.render(); ctx.cheer?.();
-    toast(`${b.title} paid and shared`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
-  const box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 40), h('h2', { class: 'grow' }, b.title)), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), field('Who paid?', paid.el), out, h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: go }, 'Paid ✓'))]); box.box.classList.add('mm-sheet', 'ch-sheet');
+    ctx.update(s => { let o = L.payBill(L.updateBill(s, b.id, { amount: a, payer: who }), b.id, now); return !shared ? o : CO.saveCost(o, { id, title: b.title, icon: b.icon, amount: a, paidBy: who, who: b.split, bill: b.id }); }); box.close(); ctx.render(); ctx.cheer?.();
+    toast(`${b.title}: ${CO.sar(CO.hal(a))} SAR paid${shared ? ' and shared' : ''}`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
+  const box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 40), h('h2', { class: 'grow' }, b.title)), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), shared ? field('Who paid?', paid.el) : null, out, h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: go }, 'Paid ✓'))]); box.box.classList.add('mm-sheet', 'ch-sheet');
 }
 
 // ───────────────────────── a message for the flat's group

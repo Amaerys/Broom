@@ -37,16 +37,17 @@ export function saveBill(s, b, now = new Date()) {
   const every = Math.round(num(b.every, 0, 120, 1));
   const due = isKey(b.due) ? b.due : keyOf(now), dd = +due.slice(8), eom = new Date(+due.slice(0, 4), +due.slice(5, 7), 0).getDate(), day = +b.day > dd && dd === eom && +b.day <= 31 ? Math.round(+b.day) : dd;   // due on the 31st: February's 28 doesn't become its new day
   const bill = { id, title, icon: txt(b.icon, 16) || 'receipt', kind: BILL_KINDS.some(k => k[0] === b.kind) ? b.kind : 'bill', amount: Math.round(num(b.amount, 0, 1e7, 0) * 100) / 100, every,
-    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), ...(Array.isArray(b.split) && b.split.length > 1 ? { split: [...new Set(b.split.filter(x => typeof x === 'string' && x))].slice(0, 9), payer: txt(b.payer, 20) || 'me' } : {}), ...keepExtra(b), at: Date.now() };
+    due, day, remind: Math.round(num(b.remind, 0, 365, 3)), autopay: !!b.autopay, paid: (Array.isArray(b.paid) ? b.paid.filter(isKey) : []).slice(-24), note: txt(b.note, 200), ...(b.done ? { done: true } : {}), ...(b.varies ? { varies: true } : {}), ...(Array.isArray(b.amounts) && b.amounts.length ? { amounts: b.amounts.filter(a => Array.isArray(a) && isKey(a[0]) && +a[1] > 0).map(a => [a[0], +a[1]]).slice(-24) } : {}),   // varies: asked each time; amounts: what it was, by day
+    ...(Array.isArray(b.split) && b.split.length > 1 ? { split: [...new Set(b.split.filter(x => typeof x === 'string' && x))].slice(0, 9), payer: txt(b.payer, 20) || 'me' } : {}), ...keepExtra(b), at: Date.now() };
   return { ...s, bills: { ...(s.bills || {}), [id]: bill } };
 }
 export const updateBill = (s, id, patch) => s.bills?.[id] ? saveBill(s, { ...s.bills[id], ...patch, id }) : s;
 export function deleteBill(s, id) { const bills = { ...(s.bills || {}) }; delete bills[id]; return { ...s, bills, deleted: { ...(s.deleted || {}), [`bill:${id}`]: Date.now() } }; }
 /** Paid (or renewed): it is logged, and a repeating one moves to its next due date; a one-off is finished. */
 export function payBill(s, id, now = new Date()) {
-  const b = s.bills?.[id] && current(s.bills[id], now); if (!b) return s; const today = keyOf(now), paid = [...(b.paid || []), today];
-  if (!b.every) return updateBill(s, id, { paid, done: true });
-  return updateBill(s, id, { paid, due: addMonths(b.due, b.every, b.day) });   // this period is settled; the next one keeps its own date
+  const b = s.bills?.[id] && current(s.bills[id], now); if (!b) return s; const today = keyOf(now), paid = [...(b.paid || []), today], amounts = b.amount ? [...(b.amounts || []), [today, b.amount]] : b.amounts;
+  if (!b.every) return updateBill(s, id, { paid, amounts, done: true });
+  return updateBill(s, id, { paid, amounts, due: addMonths(b.due, b.every, b.day) });   // this period is settled; the next one keeps its own date
 }
 /** How many periods of a repeating bill have come due and not been ticked (after a month or two away). */
 export function behind(b, now = new Date()) { const t = keyOf(now); let n = 0, d = b.due; if (!b.every || b.done) return d < t && !b.done ? 1 : 0; while (d < t && n < 60) { n++; d = addMonths(d, b.every, b.day); } return n; }

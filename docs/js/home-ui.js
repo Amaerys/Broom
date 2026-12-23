@@ -17,6 +17,7 @@ import { extraFields } from './extra-ui.js';
 import * as MU from './memory-ui.js';
 import * as MM from './memory.js';
 import * as MO from './money-ui.js';
+import { listsCard, machineMenu, isWash } from './lists-ui.js';
 
 let ctx = null, seg = '', swept = null;   // swept: the chore just ticked, so its card plays the sweep once
 export function initHome(c) { ctx = c; seg = recall('home.seg', 'chores', v => SEGS.some(([id]) => id === v)); }
@@ -165,6 +166,7 @@ export function choreMenu(c, after = null) {
   const cur = S().chores?.[c.id]; if (!cur) return; c = cur; const st = status(c), sh = C.shared(c), who = C.whoseTurn(c), now = new Date(), yest = keyOf(addDays(now, -1)), run = (fn) => { fn(); ctx.render(); after?.(); };
   menuSheet({ icon: c.icon, title: c.title, sub: st.text }, [{ icon: 'done', label: 'Done', run: () => run(() => done(c, sh ? 'me' : null)) }, { icon: 'hourglass', label: 'Not now', run: () => notNow(c, after) }, { icon: 'calendar', label: c.next ? 'Move it' : 'Find a time', run: () => planSheet(c) }], [
     MU.checkItem('chores', c),
+    isWash(c) ? { icon: 'washer', label: 'The machine is running', meta: 'tells you when it is ready', run: () => machineMenu(c) } : null,
     { icon: 'clock', label: 'It was yesterday', run: () => run(() => { const before = S(); ctx.update(s => C.markDone(s, c.id, yest, sh ? 'me' : null)); toast(`${c.title}: done yesterday`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }) },
     ...HO.people(S()).filter(p => (c.turns || []).includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} did it`, run: () => run(() => done(c, p.id)) })),
     c.next ? { icon: 'cross', label: 'Take the planned time away', run: async () => { const old = c.next; ctx.update(s => C.updateChore(s, c.id, { next: null })); ctx.render(); const g = await CAL.remove(old); toast(`No time planned${g ? ` · ${sayRemoved(g)}` : ''}`); after?.(); } } : null,
@@ -295,7 +297,7 @@ function flatView() {
   const since = keyOf(addDays(now, -30)), t = C.tally(s, since), everyone = [{ id: 'me', name: 'You' }, ...folks], top = Math.max(1, ...everyone.map(p => t[p.id] || 0));
   const out = [];
   if (folks.length || Object.keys(s.costs || {}).length) out.push(...MO.moneyCards());
-  out.push(FU.roomsCard()); out.push(h('div', { class: 'card', 'data-fold': 'flat.people' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Flatmates', hint('About flatmates', ['Only a name each, kept in your own Drive. Nothing is sent to them.', 'Shared chores take turns; Today and Citrus only show you your own.'])), h('button', { class: 'btn sm', onClick: () => personSheet(null) }, '+ Add')),
+  out.push(listsCard()); out.push(FU.roomsCard()); out.push(h('div', { class: 'card', 'data-fold': 'flat.people' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Flatmates', hint('About flatmates', ['Only a name each, kept in your own Drive. Nothing is sent to them.', 'Shared chores take turns; Today and Citrus only show you your own.'])), h('button', { class: 'btn sm', onClick: () => personSheet(null) }, '+ Add')),
     h('div', { class: 'ho-people' }, h('div', { class: 'ho-person me' }, h('span', { class: 'ho-av' }, 'You'), h('span', { class: 'tiny dim' }, 'you')),
       ...folks.map(p => h('button', { class: 'ho-person', onClick: () => personSheet(p) }, h('span', { class: 'ho-av' }, initials(p.name)), h('span', { class: 'tiny' }, p.name)))),
     !folks.length ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Add the people you live with, then share chores, supplies and costs with them.') : null));

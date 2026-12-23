@@ -20,9 +20,11 @@ export const waitingWhy = () => (typeof navigator !== 'undefined' && navigator.o
  * next carries eventId (created) or key (queued: the outbox op id, which the flush also stamps on the event).
  */
 export const placeVisit = (r, slot) => place(r, slot, { meta: { repair: r.id }, words: 'A visit you planned in Broom.' });
-export async function place(c, slot, { meta = null, words = 'Planned by Broom around your shifts.' } = {}) {
+/** The end of the washing machine: rings at that minute. */
+export const placeTimer = (c, slot) => place({ id: '', title: c.title }, slot, { meta: { timer: true }, words: 'From Broom.', ring: [0] });
+export async function place(c, slot, { meta = null, ring = null, words = 'Planned by Broom around your shifts.' } = {}) {
   const s = store.get(), calendarId = s.settings?.planCalendarId || s.settings?.calendarIds?.[0] || 'primary', d = fromKey(slot.key), k = key();
-  const payload = { title: c.title, start: atMin(d, slot.start), end: atMin(d, slot.end), description: words, tag: 'chore', reminders: reminders(s) };
+  const payload = { title: c.title, start: atMin(d, slot.start), end: atMin(d, slot.end), description: words, tag: 'chore', reminders: ring || reminders(s) };
   const next = { date: slot.key, start: slot.start, mins: slot.end - slot.start, calendarId, key: k, eventId: '' };
   if (live()) {
     try { const ev = await G.createEvent(calendarId, { ...payload, key: k }); return { next: { ...next, eventId: ev?.id || '', calendarId: ev?.calendarId || calendarId }, how: 'cal' }; }

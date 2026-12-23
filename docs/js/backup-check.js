@@ -3,8 +3,8 @@
 // The rules mirror store.js sanitize() and go one level deeper, so whatever survives here also survives a reload.
 
 // collections that are maps id → record
-const MAPS = ['chores', 'recipes', 'meals', 'pantry', 'shopping', 'bills', 'cars', 'supplies', 'things', 'repairs', 'pros', 'notes', 'photos', 'costs', 'cx', 'deleted', 'stamps'];   // every collection in store.js RECORD_MAPS (test/taps.mjs checks): one left out here is lost by a restore
-const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name', supplies: 'name', things: 'name', repairs: 'title', pros: 'name', notes: 'title', photos: 'of', costs: 'title' };
+const MAPS = ['chores', 'recipes', 'meals', 'pantry', 'shopping', 'bills', 'cars', 'supplies', 'things', 'repairs', 'pros', 'notes', 'photos', 'costs', 'cx', 'lists', 'deleted', 'stamps'];   // every collection in store.js RECORD_MAPS (test/taps.mjs checks): one left out here is lost by a restore
+const NAME = { chores: 'title', recipes: 'title', pantry: 'name', shopping: 'name', bills: 'title', cars: 'name', supplies: 'name', things: 'name', repairs: 'title', pros: 'name', notes: 'title', photos: 'of', costs: 'title', lists: 'title' };
 const OWN = new Set([...MAPS, 'app', 'version', 'updatedAt', 'settings', 'migrated', 'outbox', 'google']);
 const SCALAR_MAPS = new Set(['deleted', 'stamps']);
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -34,7 +34,7 @@ export function checkBackup(json) {
   if (foreign.length) dropped.push(`not Broom's: ${foreign.slice(0, 6).join(', ')}${foreign.length > 6 ? '…' : ''}`);
   for (const k of ['settings', 'google']) if (k in s && !isObj(s[k])) { delete s[k]; dropped.push(`${k} (unreadable)`); }
   const n = (k) => isObj(s[k]) ? Object.keys(s[k]).length : 0;
-  const counts = { chores: n('chores'), recipes: n('recipes'), meals: n('meals'), 'fridge items': n('pantry'), 'shopping items': n('shopping'), bills: n('bills'), cars: n('cars'), 'household supplies': n('supplies'), things: n('things'), repairs: n('repairs'), 'people to call': n('pros'), notes: n('notes'), 'shared costs': n('costs') };
+  const counts = { chores: n('chores'), recipes: n('recipes'), meals: n('meals'), 'fridge items': n('pantry'), 'shopping items': n('shopping'), bills: n('bills'), cars: n('cars'), 'household supplies': n('supplies'), things: n('things'), repairs: n('repairs'), 'people to call': n('pros'), notes: n('notes'), 'shared costs': n('costs'), lists: n('lists') };
   return { ok: true, error: '', state: s, dropped, summary: { savedAt: +s.updatedAt || 0, counts } };
 }
 
