@@ -35,18 +35,19 @@ function billsView() {
   out.push(h('div', { class: 'card', 'data-fold': 'bills.add' }, h('div', { class: 'title' }, list.length ? 'Another bill' : 'Bills'), h('div', { class: 'chips' }, rest.map(p => h('button', { class: 'chip', onClick: () => billSheet(p) }, pic(p.icon, 22), p.title)), h('button', { class: 'chip', onClick: () => billSheet(null) }, '+ Your own'))));
   return out;
 }
+const asks = (b) => b.split?.length > 1 || b.varies;
 function billRow(b, now) {
   const st = L.billState(b, now);
   const n = L.behind(b, now);
   const all = () => settle(b, true), pay = () => settle(b);
   const el = h('div', { class: `card lf-bill st-${st.cls}`, 'data-bill': b.id }, h('div', { class: 'row' }, h('span', { class: 'lf-ic' }, pic(b.icon, 28)), h('button', { class: 'grow ch-main lf-open', 'aria-label': `${b.title}: more`, onClick: () => billMenu(b) }, h('span', { class: 'name' }, b.title, b.autopay ? h('span', { class: 'chip tiny-chip' }, 'auto-pay') : null), h('span', { class: 'tiny dim' }, [b.amount ? `${b.amount} SAR` : '', L.EVERY.find(e => e[0] === b.every)?.[1] || `every ${b.every} months`, `due ${dmy(b.due)}`, b.until ? `until ${dmy(b.until)}` : '', b.split?.length > 1 ? `shared by ${b.split.length}` : '', b.check ? 'to check' : ''].filter(Boolean).join(' · '))),
     b.done ? h('span', { class: 'chip off' }, 'Done') : h('button', { class: `btn sm ${st.cls === 'ok' ? '' : 'primary'}`, onClick: pay }, b.kind === 'renewal' ? 'Renewed ✓' : 'Paid ✓')),
-    b.done ? null : n >= 2 ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'ch-status due grow' }, `${n} not ticked since ${dmy(b.due)}`), h('button', { class: 'btn sm', onClick: all }, 'All paid ✓')) : h('div', { class: `ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text));
+    b.done ? null : n >= 2 ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'ch-status due grow' }, `${n} not ticked since ${dmy(b.due)}`), asks(b) ? null : h('button', { class: 'btn sm', onClick: all }, 'All paid ✓')) : h('div', { class: `ch-status ${st.cls === 'soon' ? 'due' : st.cls}` }, st.text));
   onHold(el, () => billMenu(b)); if (!b.done) onSwipe(el, { right: n >= 2 ? all : pay, left: () => billMenu(b) }); return el;
 }
 /** Paid or renewed: moves it to its next date (all: every month that was not ticked). Undo on the toast. */
 export function settle(b, all = false) {
-  if (!all && (b.split?.length > 1 || b.varies)) return MO.payAsk(b);
+  if (b.split?.length > 1 || b.varies) return MO.payAsk(b);   // one period at a time: each has its own amount
   const before = S(), now = new Date(); ctx.update(s => all ? L.catchUp(s, b.id, now) : L.payBill(s, b.id, now)); ctx.render(); if (!all) ctx.cheer?.(); const nb = S().bills[b.id];
   toast(all ? `${b.title}: paid up to today · next ${dmy(nb.due)}` : `${b.title} ${b.kind === 'renewal' ? 'renewed' : 'paid'}${nb.done ? '' : ` · next ${dmy(nb.due)}`}`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } });
 }
@@ -58,7 +59,7 @@ export function billLine(b, st, pay) {
 }
 export function billMenu(b) {
   const now = new Date(), st = L.billState(b, now), n = L.behind(b, now), ren = b.kind === 'renewal';
-  menuSheet({ icon: b.icon, title: b.title, sub: [b.amount ? `${b.amount} SAR` : '', st.text].filter(Boolean).join(' · ') }, b.done ? [] : [{ icon: 'done', label: ren ? 'Renewed' : 'Paid', run: () => settle(b) }, n >= 2 ? { icon: 'done', label: `All ${n} paid`, run: () => settle(b, true) } : null, { icon: 'pen', label: 'Change it', run: () => billSheet(b) }], [
+  menuSheet({ icon: b.icon, title: b.title, sub: [b.amount ? `${b.amount} SAR` : '', st.text].filter(Boolean).join(' · ') }, b.done ? [] : [{ icon: 'done', label: ren ? 'Renewed' : 'Paid', run: () => settle(b) }, n >= 2 && !asks(b) ? { icon: 'done', label: `All ${n} paid`, run: () => settle(b, true) } : null, { icon: 'pen', label: 'Change it', run: () => billSheet(b) }], [
     checkItem('bills', b), (b.amounts || []).length > 1 ? { icon: 'chart', label: 'What it was', meta: b.amounts.slice(-6).reverse().map(a => `${fmtDate(fromKey(a[0])).slice(3, 5)}/${a[0].slice(2, 4)}: ${a[1]}`).join(' · '), run: () => billSheet(b) } : null, b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
     { icon: 'bin', label: 'Delete it', run: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }]);
 }
@@ -74,7 +75,7 @@ export function billSheet(b) {
   const ex = extraFields(b), auto = h('input', { type: 'checkbox', checked: !!b?.autopay }), note = h('input', { value: b?.note || '', maxlength: 200, placeholder: 'account name, where to pay…' }), err = h('div', { class: 'ch-err', role: 'alert' });
   let box; const save = () => {
     if (!t.value.trim()) { err.textContent = 'Give it a name'; return; } if (!due.value) { err.textContent = isPaper ? 'When does it end?' : 'When is it due next?'; return; }
-    ctx.update(s => L.saveBill(s, { ...(b || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, varies: varies.checked, split: share && share.value().length > 1 ? share.value() : [], ...ex.value(), done: b?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
+    ctx.update(s => L.saveBill(s, { ...(b || {}), ...(s.bills?.[b?.id] || {}), id: b?.id, title: t.value, icon: ic.value(), kind: kind.value, every: +every.value, amount: amount.value, due: due.value, remind: remind.value, autopay: auto.checked, note: note.value, varies: varies.checked, split: share && share.value().length > 1 ? share.value() : [], ...ex.value(), done: !!s.bills?.[b?.id]?.done && due.value === b.due })); box.close(); ctx.render(); toast(`${t.value.trim()} · ${dmy(due.value)}`, 'ok'); };
   // a ready-made one asks for one thing: the day (or the end date). The rest is filled in and folded away.
   if (isNew && b?.title) {
     const days = h('div', { class: 'chips lf-days' }), paint = () => days.replaceChildren(...[1, 5, 10, 15, 20, 25, 27, 28].map(n => h('button', { class: `chip${due.value === L.nextOn(n, now) ? ' sel' : ''}`, 'aria-pressed': String(due.value === L.nextOn(n, now)), onClick: () => { due.value = L.nextOn(n, now); paint(); } }, String(n)))); paint(); due.addEventListener('change', paint);

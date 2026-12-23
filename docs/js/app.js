@@ -39,7 +39,7 @@ import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.3.0';
+export const VERSION = '3.3.1';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -84,8 +84,9 @@ async function boot() {
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); flushOutbox().then(render).catch(() => {}); });
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
-  const sub = { S, update: (fn) => store.update(fn), revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
-    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther };
+  const sub = { S, update: (fn) => { for (const t of document.querySelectorAll('.toast.act')) if (Date.now() - (+t.dataset.at || 0) > 400) t.remove(); return store.update(fn); },   // an Undo from before the next thing you do would take that back too
+     revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
+    planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther, editOther: (coll, x) => coll === 'chores' ? HU.editSheet(x) : HU.supplySheet(x) };
   HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); MO.initMoney(sub); initOnebox(sub); LS.initLists(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
@@ -138,7 +139,7 @@ function cheer(from) {
   }
 }
 /** Undo to an earlier copy, so that it holds on every device (tombstones for what was added since, fresh times for what came back). */
-function undoTo(before) { store.replaceState(before, { bump: true, exact: S() }); render(); toast('Undone'); }
+function undoTo(before) { store.replaceState(store.rebase(before), { bump: true, exact: S() }); render(); toast('Undone'); }
 /** Citrus's planned blocks for Broom on a day (hub/citrus/plan.json). */
 function planBlocks(key) { const p = rt.hub.plan; const day = p?.days?.[key]; return (Array.isArray(day?.blocks) ? day.blocks : []).filter(b => b && b.app === 'calamansi' && typeof b.title === 'string' && /^\d\d:\d\d$/.test(b.start || '') && b.status !== 'dismissed').slice(0, 4); }
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
@@ -163,7 +164,7 @@ function handleIncoming() {
     if (action === 'wrong') setTimeout(() => MU.troubleSheet(), 200);
     if (action === 'open') setTimeout(() => openById(String(q.get('id') || '')), 200);
     if (action === 'machine') setTimeout(() => LS.machineMenu(), 200);
-    if (action === 'take') setTimeout(() => linkSheet(item, (rt.hub.box || []).includes(item?.id)), 200);
+    if (action === 'take') setTimeout(() => linkSheet(item, (rt.hub.box || []).find(x => x?.id === item?.id)), 200);
     if (action === 'cost') setTimeout(() => MO.costSheet(null), 200);
     if (action === 'rescue') setTimeout(() => RU.running() ? RU.openRun() : RU.planSheet(String(q.get('mode') || 'quick')), 200);
   } catch (e) { console.warn('incoming', e); }
@@ -410,8 +411,8 @@ async function syncHub({ full = false } = {}) {
 let migrationOffered = false;
 /** Lines typed in Citrus's one box: in at once, because he said yes there. What fits nothing waits on Today. */
 function takeBox(file) {
-  if (!file) return; rt.hub.box = (Array.isArray(file.items) ? file.items : []).filter(x => x?.to === 'calamansi').map(x => String(x.id)).slice(0, 200);
-  const before = S(), r = OB.takeAll(before, file); if (r.s === before) return; store.update(() => r.s); if (r.said.length) toast(`From Citrus: ${r.said.slice(0, 3).join(' · ')}${r.said.length > 3 ? ` and ${r.said.length - 3} more` : ''}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } });
+  if (!file) return; rt.hub.box = (Array.isArray(file.items) ? file.items : []).filter(x => x?.to === 'calamansi').slice(0, 200);
+  const before = S(), r = OB.takeAll(before, file); if (r.s === before) return; store.update(() => r.s); for (const d of r.drops) CAL.remove(d); if (r.said.length) toast(`From Citrus: ${r.said.slice(0, 3).join(' · ')}${r.said.length > 3 ? ` and ${r.said.length - 3} more` : ''}`, 'ok', { action: { label: 'Undo', run: () => undoTo(before) } });
 }
 function offerMigration(citrus, source) {
   const { counts } = MIG.homePart(citrus); if (!counts.chores) { if (source !== 'Citrus on Drive') toast(`No chores in ${source}`); return; } if (migrationOffered) return;
@@ -505,11 +506,15 @@ function takePhoto(of, kind = 'thing') {
 let photoFlight = null;
 function flushPhotos() {
   if (!G.isSignedIn() || !rt.online) return Promise.resolve(0);
-  return photoFlight ||= PH.flush(S(), (kind, name, blob, props) => G.uploadPhoto(S().settings.driveFolder, kind, name, blob, props), (id, file) => store.update(s => M.patch(s, 'photos', id, { file }))).finally(() => { photoFlight = null; });
+  emptyBin();
+  return photoFlight ||= PH.flush(S(), (kind, name, blob, props) => G.uploadPhoto(S().settings.driveFolder, kind, name, blob, props), (id, file) => { if (S().photos?.[id]) store.update(s => M.patch(s, 'photos', id, { file }), { background: true }); else G.binPhoto(file).catch(() => {}); }).finally(() => { photoFlight = null; });
 }
 const photoUrl = (p) => PH.urlOf(p, G.isSignedIn() ? (id) => G.photoBlob(id) : null);
 /** The picture goes to Drive's bin a little later, so that Undo still finds it. */
-function binPhoto(p) { setTimeout(() => { if (S().photos?.[p.id]) return; PH.dropLocal(p.id); const f = p.file; if (f && G.isSignedIn()) G.binPhoto(f).catch(() => {}); }, 8000); }
+const BIN = 'calamansi.photoBin', bin = (v) => { try { if (v) { localStorage.setItem(BIN, JSON.stringify(v.slice(-200))); return v; } return JSON.parse(localStorage.getItem(BIN) || '[]').filter(x => x?.id); } catch { return v || []; } };
+function binPhoto(p) { bin([...bin(), { id: p.id, file: p.file || '', at: Date.now() }]); setTimeout(emptyBin, 8500); }
+/** Also at every sync, so a photo removed offline or just before closing still goes. One that came back by Undo stays. */
+function emptyBin() { for (const x of bin()) { if (Date.now() - x.at < 8000) continue; const drop = () => bin(bin().filter(y => y.id !== x.id)); if (S().photos?.[x.id]) { drop(); continue; } if (x.file && !G.isSignedIn()) continue; PH.dropLocal(x.id); if (x.file) G.binPhoto(x.file).then(drop, (e) => { if (e?.status === 404) drop(); }); else drop(); } }
 
 // ---------------- sheets ----------------
 const topSheet = () => [...document.querySelectorAll('.sheet-bg, body > .search')].pop() || null;

@@ -268,20 +268,32 @@ let mergePending = false;
 export function needsMerge() { return mergePending; }
 export function merged() { mergePending = false; }
 
-export function update(mutator, { silent = false, remote = true } = {}) {
+export function update(mutator, { silent = false, remote = true, background = false } = {}) {
   const prev = state;
   const next = typeof mutator === 'function' ? (mutator(state) || state) : { ...state, ...mutator };
   if (remote && next !== prev) clockChanges(prev, next);
   // edit time only moves forward: a device whose clock is behind another's must still make its copy newer, or the other
   // device would read "same updatedAt, nothing new" and skip the change (found with two devices, 16/11/2026)
   if (remote) { next.updatedAt = Math.max(Date.now(), (prev?.updatedAt || 0) + 1); stampChanges(prev, next, next.updatedAt); }   // local-only bookkeeping (sync time, app cache, outbox) must not make this copy look newer
-  state = next;
+  state = next; mark(prev, next, silent || background);
   persist();
   if (!silent) for (const fn of listeners) fn(state);
   if (remote && syncHook) syncHook(state);
   return state;
 }
 
+// What came in by itself (a sync, a finished upload) while an Undo was on the screen belongs to nobody's action: Undo leaves it in.
+const seqs = new WeakMap(), arrived = []; let seq = 0;
+function mark(prev, next, itself) { seqs.set(next, ++seq); if (itself && prev && prev !== next) { arrived.push({ at: seq, prev, next }); if (arrived.length > 12) arrived.shift(); } }
+/** `before`, an earlier state of this device, with everything that arrived by itself since. */
+export function rebase(before) {
+  const from = seqs.get(before) ?? (before === state ? seq : 0); let out = before;
+  for (const m of arrived) { if (m.at <= from) continue;
+    for (const coll of [...Object.keys(RECORD_MAPS), 'settings']) { const a = m.prev[coll] || {}, b = m.next[coll] || {}; if (a === b) continue; let c = null;
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { if (same(a[k], b[k]) || !same(out[coll]?.[k], a[k])) continue; c ||= { ...(out[coll] || {}) }; if (b[k] === undefined) delete c[k]; else c[k] = b[k]; }
+      if (c) out = { ...out, [coll]: c }; } }
+  return out;
+}
 let beforeReplace = null;
 /** Replace the whole state (a merge from Drive, a restored backup). The incoming copy is sanitized first, so a malformed file
  *  cannot blank the app. `bump`: this is the user's own choice (a restore): it becomes the newest copy and is pushed to the others. */
@@ -290,7 +302,7 @@ export function replaceState(s, { bump = false, exact = null } = {}) {
   const next = complete(sanitize(s));
   if (exact) exactChanges(exact, next, clock(mergeAll(prev, exact)));
   if (bump) { beforeReplace = prev; next.updatedAt = Math.max(Date.now(), (prev?.updatedAt || 0) + 1, (next.updatedAt || 0) + 1); next.stamps = { ...(next.stamps || {}) }; stampChanges(prev, next, next.updatedAt); }
-  state = next;
+  state = next; mark(prev, next, !bump);
   if (bump && syncHook) syncHook(state);
   persist();
   for (const fn of listeners) fn(state);
@@ -340,6 +352,14 @@ function stampChanges(prev, next, t) {
  *  either side deleted, unless it was edited again after the deletion. The outbox and sign-in never leave this device.
  *  Copies from before `stamps` existed have no edit times: then a set value beats an empty or default one, and the newer copy
  *  decides the rest — so a fresh device can never wipe settings from Drive. */
+const byId = (l) => (Array.isArray(l) ? l.filter(x => isObj(x) && typeof x.id === 'string') : []);
+/** The flat is one setting, but a flatmate added here and a room added there both stay: the newer copy leads, and brings in what only the other one
+ *  has, unless it was removed (someone who moved out is in `past`, a removed room has a tombstone). */
+function mergeHouse(win, lose, deleted) {
+  const out = { ...lose, ...win }, has = (l, id) => l.some(x => x.id === id), wp = byId(win.people), wPast = byId(win.past), wr = byId(win.rooms), lr = byId(lose.rooms);
+  out.people = [...wp, ...byId(lose.people).filter(p => !has(wp, p.id) && !has(wPast, p.id))]; out.past = [...wPast, ...byId(lose.past).filter(p => !has(wPast, p.id))].filter(p => !has(out.people, p.id));
+  if (wr.length || lr.length) out.rooms = wr.length ? [...wr, ...lr.filter(r => !has(wr, r.id) && !deleted[`room:${r.id}`])] : lr; delete out.machine; return out;
+}
 export function mergeStates(local, remote) {
   if (!isObj(remote)) return local; if (!isObj(local)) return remote;
   local = sanitize(local); remote = sanitize(remote);
@@ -368,10 +388,14 @@ export function mergeStates(local, remote) {
     return m;
   };
   for (const [coll, prefix] of Object.entries(RECORD_MAPS)) out[coll] = mergeMap(prefix, older[coll], newer[coll]);
+  // lines of a list and checks of a thing have their own edit time: two devices can tick two of them
+  for (const [coll, field] of [['lists', 'items'], ['things', 'care']]) for (const [id, v] of Object.entries(out[coll] || {})) { const o = older[coll]?.[id] === v ? newer[coll]?.[id] : older[coll]?.[id]; if (!o || !Array.isArray(o[field]) || !Array.isArray(v[field])) continue;
+    const by = new Map(o[field].map(i => [i.id, i])), parts = v[field].map(i => { const x = by.get(i.id); return x && (x.at || 0) > (i.at || 0) ? { ...i, ...(coll === 'lists' ? { on: x.on } : { last: x.last, snooze: x.snooze }), at: x.at } : i; }); if (parts.some((p, i) => p !== v[field][i])) out[coll][id] = { ...v, [field]: parts }; }
   // settings: field by field
   for (const [field, pre, dflt] of [['settings', 'set', DEFAULT_SETTINGS]]) {
     const a = older[field] || {}, b = newer[field] || {}, o = {};
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const v = pick(`${pre}:${k}`, a[k], b[k], (x) => x === undefined || same(x, dflt[k])); if (v !== undefined) o[k] = v; }
+    if (isObj(a.house) && isObj(b.house) && !same(a.house, b.house)) o.house = mergeHouse(o.house, same(o.house, a.house) ? b.house : a.house, deleted);
     out[field] = o;
   }
   out.settings.clientId = out.settings.clientId || newer.settings?.clientId || older.settings?.clientId || '';

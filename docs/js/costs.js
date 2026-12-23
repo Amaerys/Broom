@@ -8,7 +8,12 @@ import { people, ME } from './house.js';
 
 const txt = (v, n) => String(v ?? '').trim().slice(0, n), isKey = (v) => /^\d{4}-\d\d-\d\d$/.test(v || '');
 /** "11,5", "١١٫٥" and 11.5 → 1150 halalas; 0 when it is no amount. */
-export const hal = (v) => { const n = +String(v ?? '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[٫,]/g, '.').replace(/[^\d.]/g, ''); return Number.isFinite(n) && n > 0 ? Math.round(Math.min(n, 1e7) * 100) : 0; };
+export const hal = (v) => {
+  let t = String(v ?? '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/٫/g, '.').replace(/٬/g, '').replace(/[^\d.,]/g, '');
+  // "1,250" is a thousand, "11,5" eleven and a half; with both signs the last one is the decimal point
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf('.') > t.lastIndexOf(',') ? t.replace(/,/g, '') : t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, ''); else t = t.replace(',', '.');
+  const n = +t; return Number.isFinite(n) && n > 0 ? Math.round(Math.min(n, 1e7) * 100) : 0;
+};
 export const sar = (h) => { const a = Math.abs(h); return `${Math.floor(a / 100).toLocaleString('en-US')}${a % 100 ? `.${String(a % 100).padStart(2, '0')}` : ''}`; };
 const cents = (x) => Math.round((+x.amount || 0) * 100);
 

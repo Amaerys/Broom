@@ -17,11 +17,12 @@ const set = (s, list) => ({ ...s, settings: { ...(s.settings || {}), house: { ..
 export function addRoom(s, kind, name = '') {
   const list = rooms(s); if (list.length >= LIMIT || !KINDS.some(k => k[0] === kind)) return s;
   const same = list.filter(r => r.kind === kind).length, id = list.some(r => r.id === kind) ? `${kind}-${Date.now().toString(36)}` : kind;
+  if (s.deleted?.[`room:${id}`]) { const deleted = { ...s.deleted }; delete deleted[`room:${id}`]; s = { ...s, deleted }; }
   return set(s, [...list, { id, kind, name: txt(name, 24) || (same ? `${kindOf(kind)[1]} ${same + 1}` : kindOf(kind)[1]) }]);
 }
 export const renameRoom = (s, id, name, kind = '') => txt(name, 24) ? set(s, rooms(s).map(r => r.id === id ? { ...r, name: txt(name, 24), ...(kind ? { kind } : {}) } : r)) : s;
 /** The chores of a removed room keep their name and find a room again by it. The last room stays. */
-export function removeRoom(s, id) { const list = rooms(s).filter(r => r.id !== id); return list.length ? set(s, list) : s; }
+export function removeRoom(s, id) { const list = rooms(s).filter(r => r.id !== id); return list.length ? { ...set(s, list), deleted: { ...(s.deleted || {}), [`room:${id}`]: Date.now() } } : s; }
 export function moveRoom(s, id, dir) { const l = [...rooms(s)], i = l.findIndex(r => r.id === id), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return s; [l[i], l[j]] = [l[j], l[i]]; return set(s, l); }
 
 const POINTS = [

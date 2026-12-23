@@ -30,7 +30,7 @@ export function buildDates(s, now = new Date()) {
   const t = keyOf(now), max = keyOf(addDays(now, 400)), out = [];
   for (const b of L.billList(s, now)) {
     if (b.done || (b.autopay && b.every && b.every < 6)) continue; let d = b.due, n = 0;
-    while (d <= max && n < 3) { if (d >= t) { out.push({ id: `bill-${b.id}-${d}`.slice(0, 60), title: `${b.title}${b.kind === 'renewal' ? ': renew' : ' due'}`.slice(0, 60), date: d, kind: b.kind === 'renewal' ? 'renewal' : 'bill', lead: b.remind, url: `${SITE_URL}?do=bills` }); n++; } if (!b.every) break; d = L.addMonths(d, b.every, b.day); }
+    while (d <= max && n < 3 && !(b.until && d > b.until)) { if (d >= t) { out.push({ id: `bill-${b.id}-${d}`.slice(0, 60), title: `${b.title}${b.kind === 'renewal' ? ': renew' : ' due'}`.slice(0, 60), date: d, kind: b.kind === 'renewal' ? 'renewal' : 'bill', lead: b.remind, url: `${SITE_URL}?do=bills` }); n++; } if (!b.every) break; d = L.addMonths(d, b.every, b.day); }
   }
   for (const x of M.things(s, now)) {   // checks with a date (monthly and longer ones only), and when a warranty ends
     for (const c of x.care || []) { if (x.stop || c.every < 60) continue; const st = M.careState(c, now); if (st.due && st.due >= t && st.due <= max) out.push({ id: `care-${x.id}-${c.id}-${st.due}`.slice(0, 60), title: `${c.title}: ${x.name}`.slice(0, 60), date: st.due, kind: 'care', lead: 1, url: `${SITE_URL}?do=open&id=thing-${encodeURIComponent(x.id)}` }); }
