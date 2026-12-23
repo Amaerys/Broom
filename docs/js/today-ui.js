@@ -64,7 +64,8 @@ function backCard() {
 function suppliesCard() {
   const need = HO.needed(S()); if (!need.length) return null;
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, `To buy for the flat · ${need.length}`), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('home', 'supplies') }, 'Supplies')),
-    h('div', { class: 'small' }, need.slice(0, 8).map(x => `${x.icon} ${x.name}${x.level === 'out' ? ' (out)' : ''}`).join(' · ')));
+    h('div', { class: 'chips td-buy' }, need.slice(0, 8).map(x => h('button', { class: 'chip', 'aria-label': `${x.name}: bought`, onClick: () => HU.bought(x) }, `${x.icon} ${x.name}${x.level === 'out' ? ' (out)' : ''}`, h('span', { class: 'td-got', 'aria-hidden': 'true' }, '✓')))),
+    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Bought it? Tap it.'));
 }
 function billsCard() {
   const s = S(), now = new Date(), bills = L.billsDue(s, now); if (!bills.length) return null;

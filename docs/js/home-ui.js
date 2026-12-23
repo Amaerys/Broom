@@ -17,6 +17,8 @@ const asDate = (d) => typeof d === 'string' ? fromKey(d) : d;
 /** "Fri · Today", "Sat · Tomorrow", "Sun 15/11" — relDay already carries the weekday beyond tomorrow. */
 export function dayLabel(d, now = new Date()) { d = asDate(d); const r = relDay(d, now); return /^(Today|Tomorrow|Yesterday)$/.test(r) ? `${DAY_SHORT[d.getDay()]} · ${r}` : r; }
 const slotText = (x) => `${dayLabel(x.date)} ${fmtMin(x.start)}`;
+/** A sheet you open to type in: the keyboard comes up with it, and its Enter saves. */
+const typeIn = (inp, save) => { inp.setAttribute('enterkeyhint', 'done'); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } }); if (!inp.value) inp.focus({ preventScroll: true }); };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function status(c, now = new Date()) {
@@ -111,7 +113,7 @@ export function editSheet(c) {
     h('div', { class: 'row wrap' }, save,
       c ? h('button', { class: 'btn danger', onClick: async () => { const prev = S().chores?.[c.id], n = prev?.next; ctx.update(s => C.deleteChore(s, c.id)); box.close(); ctx.render(); const r = n ? await CAL.remove(n) : '';
         toast(`${c.title} deleted${r ? ` · ${sayRemoved(r).replace('Old time', 'its plan')}` : ''}`, '', { action: { label: 'Undo', run: () => { ctx.update(s => ctx.revert(s, 'chores', 'chore', c.id, { ...prev, next: null })); ctx.render(); } } }); } }, 'Delete') : null)]);
-  box.box.classList.add('ch-sheet');
+  box.box.classList.add('ch-sheet'); typeIn(t, save);
 }
 
 /** A brand-new chore asks when it was last done, instead of starting everything "due now". */
@@ -180,7 +182,7 @@ function supplySheet(x) {
       if (!n.value.trim()) { n.focus(); return; }
       ctx.update(s => x ? HO.updateSupply(s, x.id, { name: n.value, icon: ic.value, shared: shared.checked }) : HO.addSupply(s, { name: n.value, icon: ic.value, shared: shared.checked })); box.close(); ctx.render(); } }, 'Save'),
       x ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removeSupply(s, x.id)); box.close(); ctx.render(); toast(`${x.name} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Delete') : null)]);
-  box.box.classList.add('ch-sheet');
+  box.box.classList.add('ch-sheet'); typeIn(n, box.box.querySelector('.btn.primary'));
 }
 function supplyRow(x, now) {
   const since = HO.sinceBought(x, now), usual = HO.usualDays(x), hint = HO.probablyLow(x, now);
@@ -198,11 +200,11 @@ const HEAD = {
   low: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M9 12 L15 12 L16.6 17 L7.4 17 Z" fill="currentColor"/><path d="M10 13 L9 16.5 M12 13 V16.8 M14 13 L15 16.5" stroke="var(--card)" stroke-width=".8" opacity=".6"/></svg>`,
   out: `<svg viewBox="0 0 24 24" aria-hidden="true">${STICK}<path d="M10 13.5 L9 15 M12 13.5 V15.4 M14 13.5 L15 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
 };
-function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()))); ctx.render();
+export function bought(x) { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()))); ctx.render();
   toast(`${x.name} stocked`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }
 function suppliesView() {
   const now = new Date(), list = HO.supplyList(S(), now), need = list.filter(x => x.level !== 'ok'), have = new Set(list.map(x => x.name.toLowerCase()));
-  const out = [h('div', { class: 'small muted ch-lead' }, 'Soap, bin bags, gas and the rest. Mark one ½ (running low) or ✕ (out) and it shows as “to buy” here, on Today and in Citrus; tap ✓ when you have bought it.',
+  const out = [h('div', { class: 'small muted ch-lead' }, 'Soap, bin bags, gas and the rest. Tap the worn broom when one runs low, the bare stick when it is out, the full broom when you have bought it.',
     need.length ? h('b', { class: 'ch-sum' }, ` ${need.length} to buy`) : list.length ? h('b', { class: 'ch-sum' }, ' all stocked') : null)];
   if (list.length) out.push(h('div', { class: 'card ho-supcard' }, list.map(x => supplyRow(x, now)),
     need.length ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('a', { class: 'btn sm grow', href: OT.zestLink('shop') }, `🛒 Shopping list in Zest`)) : null));
@@ -225,7 +227,7 @@ function personSheet(p) {
       if (!p && HO.people(S()).length >= HO.LIMIT_PEOPLE) { err.textContent = `Up to ${HO.LIMIT_PEOPLE} flatmates`; return; }
       ctx.update(s => p ? HO.renamePerson(s, p.id, v) : HO.addPerson(s, v)); box.close(); ctx.render(); } }, 'Save'),
       p ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => HO.removePerson(s, p.id)); box.close(); ctx.render(); toast(`${p.name} moved out (taken off every rota)`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Moved out') : null)]);
-  box.box.classList.add('ch-sheet');
+  box.box.classList.add('ch-sheet'); typeIn(n, box.box.querySelector('.btn.primary'));
 }
 async function shareRota() {
   const text = HO.rotaText(S()); if (!text) { toast('No shared chores due this week'); return; }

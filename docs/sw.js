@@ -1,5 +1,5 @@
 // Broom service worker: precached app shell, network-first with a short timeout, Google Fonts cached for offline.
-const CACHE = 'calamansi-8d12ab0bbf';
+const CACHE = 'calamansi-64e1aaed68';
 const FONTS = 'calamansi-fonts-v1';   // kept across releases: font files are immutable, no need to fetch them again
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap';
 // Without these the app cannot start offline: install fails (and the old worker stays) if one is missing.
@@ -7,9 +7,10 @@ const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wgh
 const CORE = ['./', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
 // Everything else in docs/js (scripts-bump.sh writes it from the folder). Fetched one by one so a
 // file that was renamed or merged away does not block the install; it just is not cached.
-const JS = ['backup-check','chores-cal','chores','custom','day','google','home-ui','house','hub','life-ui','life','migrate','others','roster','store-alerts','store','today-ui'];
+const JS = ['backup-check','chores-cal','chores','custom','day','google','home-ui','house','hub','life-ui','life','migrate','others','quiet','roster','store-alerts','store','today-ui'];
 const ASSETS = [...JS.map(f => `./js/${f}.js`), './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png'];
 const NET_TIMEOUT = 2500;   // on weak signal ("lie-fi") serve the cached shell after 2.5 s instead of hanging on the fetch
+let weakUntil = 0;   // one file timed out: for 20 s the others come from the cache at once (each waiting its own 2.5 s, one import level after the other, made a start take 10 s and more)
 
 const isFont = (u) => u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
 
@@ -54,10 +55,11 @@ async function shellResponse(e) {
     if (r.ok && r.type === 'basic') { const copy = r.clone(); saved = caches.open(CACHE).then(c => c.put(req, copy)); }
     return r;
   });
+  let answered = false; net.then(() => { answered = true; }, () => { answered = true; });
   // keep the worker alive until a late network answer has refreshed the cache, even after the cached copy was served
   e.waitUntil(net.then(() => saved, () => {}).catch(() => {}));
   // race the network against a timer; on timeout use the cache if it has the file, otherwise keep waiting for the network
-  const slow = new Promise(res => setTimeout(res, NET_TIMEOUT)).then(cached);
+  const weak = Date.now() < weakUntil, slow = new Promise(res => setTimeout(res, weak ? 0 : NET_TIMEOUT)).then(() => { if (!answered && !weak) weakUntil = Date.now() + 20000; return cached(); });
   try {
     return await Promise.race([net, slow.then(r => r || net)]);
   } catch {

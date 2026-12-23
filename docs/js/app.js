@@ -20,7 +20,7 @@ import * as TU from './today-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '2.3.0';
+export const VERSION = '2.4.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -41,7 +41,8 @@ const S = () => store.get();
 async function boot() {
   applyTheme(); watchSheets(); applyTiming();
   for (const b of document.querySelectorAll('nav.tabs button')) b.addEventListener('click', () => go(b.dataset.view));
-  $('#btnRefresh').addEventListener('click', () => refreshAll(true));
+  $('#btnRefresh').addEventListener('click', () => googleRest() ? reconnect() : refreshAll(true));   // the button is a deliberate tap: it may go to Google
+  $('#btnReconnect').addEventListener('click', reconnect);
   $('#btnMore').addEventListener('click', () => show('more'));
   $('#btnSearch').addEventListener('click', () => openSearch());
   document.addEventListener('keydown', (e) => {
@@ -67,17 +68,22 @@ async function boot() {
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
+  const back = await G.takeRedirect();   // back from Google's sign-in page (installed app): keep the token, tidy the address
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const cid = S().settings.clientId;
-  G.onAuthChange(() => { renderSync(); render(); });
+  G.onAuthChange(() => { renderSync(); render(); if (G.isSignedIn()) restoreFromCitrus(); });
+  G.onLateToken(() => { toast('Signed in', 'ok'); refreshAll(true, { full: true }); });   // Google answered after reporting its window closed
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)
   if (cid && rt.online) {
-    try { await G.init(cid); } catch (e) { console.warn(e); }
-    if (G.isSignedIn()) refreshAll(false);
-    else if (G.wasSignedIn()) { G.auth.needsSignIn = true; render(); }
+    const ready = G.init(cid).catch(e => console.warn(e)); await G.renewQuietly(); await ready;   // no tap needed while this browser is signed in to Google
+    G.stayFresh(() => { render(); refreshAll(false); });
+    if (G.isSignedIn() && !back?.ok) refreshAll(false);
+    else if (!G.isSignedIn() && G.wasSignedIn()) { G.auth.needsSignIn = true; renderSync(); render(); }
   }
+  if (back) { toast(back.ok ? 'Signed in' : back.message, back.ok ? 'ok' : 'err'); if (back.ok) refreshAll(true, { full: true }); }
+  restoreFromCitrus(true);
   navigator.storage?.persist?.().then(ok => { rt.storagePersisted = ok; }).catch(() => {});
   navigator.storage?.estimate?.().then(e => { rt.storageEst = e; }).catch(() => {});
   setInterval(() => {
@@ -121,6 +127,7 @@ function handleIncoming() {
     // food and the car moved to Zest and Autolime (2.0): an old link or bookmark goes straight on to them
     const moved = OT.movedTo(action) || OT.movedTo(location.hash.replace('#', '').split('&')[0]);
     if (moved) { rt.handled = true; location.replace(moved); return; }
+    if (action === 'restore' && /^[\w-]{3,}$/.test(q.get('file') || '')) { try { sessionStorage.setItem(RESTORE, q.get('file')); } catch {} history.replaceState(null, '', location.pathname + '#more'); rt.handled = true; go('more'); return; }
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('calamansi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('calamansi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin') rt.fromMandarin = true;
@@ -132,11 +139,15 @@ function handleIncoming() {
   } catch (e) { console.warn('incoming', e); }
 }
 
-// Shown at the top of every screen when the Google session needs a tap to come back
+// Shown at the top of every screen when Google has been out of reach for a day. Before that a small "Reconnect" in the top bar is
+// enough: the hourly token has nearly always run out when you open the app, and nothing on screen needs it.
+const googleRest = () => G.auth.needsSignIn && rt.online && G.wasSignedIn();
+const longAgo = () => Date.now() - (S().google.lastSync || 0) > 24 * 3600000;
+async function reconnect() { try { await G.signIn({ renew: G.wasSignedIn() }); refreshAll(true); } catch (e) { try { await G.signIn(); refreshAll(true); } catch (e2) { toast(e2.message, 'err'); } } }
 function authBanner() {
-  if (!G.auth.needsSignIn || !rt.online) return null;
+  if (!G.auth.needsSignIn || !rt.online || (G.wasSignedIn() && !longAgo())) return null;
   return h('div', { class: 'banner' }, h('span', { class: 'grow' }, 'Google needs a tap to reconnect — nothing is lost, sync resumes after.'),
-    h('button', { class: 'btn sm primary', onClick: async () => { try { await G.signIn({ renew: G.wasSignedIn() }); refreshAll(true); } catch (e) { try { await G.signIn(); refreshAll(true); } catch (e2) { toast(e2.message, 'err'); } } } }, 'Reconnect'));
+    h('button', { class: 'btn sm primary', onClick: reconnect }, 'Reconnect'));
 }
 /** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Broom" and refreshes its hub. */
 function backBar() {
@@ -200,6 +211,7 @@ function renderSync() {
   const dot = $('#syncDot'), txt = $('#syncText'), signed = G.isSignedIn();
   dot.className = 'sync ' + (rt.syncing ? 'busy' : signed && rt.online ? 'on' : '');
   txt.textContent = !rt.online ? 'offline' : rt.syncing ? 'syncing…' : signed ? (S().google.email || 'Google') : '';
+  $('#btnReconnect').hidden = rt.syncing || !googleRest();
 }
 // state.json is written at most every 2.5 s, only when its content changed, and only if no other device wrote it since we
 // read it — otherwise Calamansi pulls, merges and writes the merged copy. Drive answers "anything new?" through its changes
@@ -514,13 +526,21 @@ function dropPreRestore() { rt.preRestore = null; try { localStorage.removeItem(
 /** Draw every main screen off-page; a state that throws anywhere is rolled back before anyone sees an empty app. */
 function smokeRender() { for (const fn of [TU.renderToday, HU.renderHome, LU.renderLife]) fn(); HUB.buildStatus(S(), new Date()); }
 const when = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'unknown date';
+const RESTORE = 'calamansi.restore';   // a Drive file id, for this visit only: it survives the trip to Google's sign-in
+/** Citrus › Backup sends you here with its dated file of every app: the usual preview, and nothing changes before you choose. */
+async function restoreFromCitrus(say = false) {
+  let id = ''; try { id = sessionStorage.getItem(RESTORE) || ''; } catch {} if (!id) return;
+  if (!G.isSignedIn()) { if (say) toast('Reconnect Google, then the backup opens here'); return; }
+  try { sessionStorage.removeItem(RESTORE); } catch {}
+  try { restoreSheet(await G.readBackup(id), { source: 'Your one backup from Citrus' }); } catch (e) { toast(e.message, 'err'); }
+}
 function restoreSheet(json, { source = 'Backup file' } = {}) {
   const chk = checkBackup(json); if (!chk.ok) { toast(`${source}: ${chk.error}`, 'err'); return; }
   const sm = chk.summary, cur = checkBackup({ ...S(), app: 'calamansi' }).summary, older = sm.savedAt && (S().updatedAt || 0) > sm.savedAt;
   const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)]));
   const { close } = sheet([h('h2', {}, 'Restore this backup?'), h('div', { class: 'small muted', style: { marginBottom: '10px' } }, source),
     h('div', { class: 'rs-cols' }, h('div', { class: 'card rs-in' }, h('div', { class: 'title' }, 'In the backup'), kv([['Saved', when(sm.savedAt)], ['Holds', describeCounts(sm.counts)]])), h('div', { class: 'card' }, h('div', { class: 'title' }, 'On this device now'), kv([['Saved', when(S().updatedAt)], ['Holds', describeCounts(cur?.counts)]]))),
-    older ? h('div', { class: 'small late', style: { margin: '8px 0' } }, 'This backup is older than the data on this device.') : null,
+    older ? h('div', { class: 'small late', style: { margin: '8px 0' } }, 'This backup is older than the data on this device. “Merge into mine” keeps your newer changes.') : null,
     chk.dropped.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, `Left out: ${chk.dropped.length} part${chk.dropped.length > 1 ? 's' : ''}`), h('div', { class: 'tiny' }, chk.dropped.slice(0, 8).join(' · '))) : null,
     h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Broom keeps a copy of your data as it is now, so you can undo.'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn danger grow', onClick: () => { close(); applyRestore(chk.state, { merge: false }); } }, 'Replace everything'), h('button', { class: 'btn primary grow', onClick: () => { close(); applyRestore(chk.state, { merge: true }); } }, 'Merge into mine'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);

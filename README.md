@@ -3,7 +3,7 @@
 The home app of the citrus family (called Calamansi until 26/11/2026), live at https://broom.citrusgrove.dev/. It plans home life around your shifts (12-hour days and night stretches, read from Opus):
 
 - **Today**: your shift and what it means at home, chores due, supplies running out, bills, cards from Zest and Vehicular, and the blocks Citrus planned for Broom.
-- **Home**: chores that repeat every N days, fitted around your shifts and shared with flatmates, put on your calendar; Done with Undo and "It was yesterday". Household supplies (full, low, out).
+- **Home**: chores that repeat every N days, fitted around your shifts and shared with flatmates, put on your calendar; Done with Undo and "It was yesterday". Household supplies (full, low, out); what you bought is one tap on Today.
 - **Bills**: bills, renewals and subscriptions; Paid moves a repeating one to its next date. Broom only reminds; it pays nothing.
 
 Food lives in Zest and the car in Vehicular since 2.0.
@@ -27,6 +27,8 @@ It reads `mandarin/shifts.json` (your shifts), `citrus/plan.json`, the status fi
 Google sign-in opens a small window, so the shared Google client needs `https://broom.citrusgrove.dev` under "Authorized JavaScript origins" and no redirect address.
 
 ## Development and release
+
+How it works and how to repair it: `CLAUDE.md`.
 
 Plain ES modules in `docs/`, no build step. Repo: Amaerys/Broom (before 23/12/2026: Calamansi-Food/Calamansi). Every push to main goes live through Cloudflare Workers Builds (Worker `broom`, `wrangler.jsonc`).
 
