@@ -21,20 +21,20 @@ export function whoPicker(cur = [], { numbered = false, all = false, one = false
   const draw = () => el.replaceChildren(...list.map(p => { const on = ids.includes(p.id); return h('button', { type: 'button', class: `chip${on ? ' sel' : ''}`, 'aria-pressed': String(on), onClick: () => set(one ? [p.id] : on ? ids.filter(x => x !== p.id) : numbered ? [...ids, p.id] : list.map(x => x.id).filter(x => x === p.id || ids.includes(x))) }, numbered && on && ids.length > 1 ? `${ids.indexOf(p.id) + 1}. ${p.name}` : p.name); }), all && ids.length < list.length ? h('button', { type: 'button', class: 'chip', onClick: () => set(list.map(p => p.id)) }, 'Everybody') : ''); draw();
   return { el, value: () => ids, set };
 }
-const amountIn = (v) => h('input', { class: 'mo-amt', inputmode: 'decimal', value: v || '', maxlength: 12, placeholder: '0', 'aria-label': 'Amount in SAR' });
+const amountIn = (v) => h('input', { class: 'inp mo-amt', inputmode: 'decimal', value: v || '', maxlength: 12, placeholder: '0', 'aria-label': 'Amount in SAR' });
 
 // ───────────────────────── a cost
 /** x: one to change. preset: {title, icon, supply, buy: a supply that is stocked with it}. */
 export function costSheet(x = null, preset = {}) {
   if (!x && !HO.people(S()).length) { const box = ctx.sheet([h('h2', {}, 'Who do you live with?'), h('p', { class: 'small' }, 'A first name for each, and costs can be shared. Only you see them.'), h('button', { class: 'btn primary', onClick: () => { box.close(); HU.personSheet(null); } }, 'Add a flatmate')]); return; }
   if (x?.kind === 'settle') return settleSheet(x);
-  const p = { ...preset, ...(x || {}) }, amt = amountIn(x?.amount), title = h('input', { value: p.title || '', maxlength: 60, placeholder: 'What was it?', 'aria-label': 'What was it' }); let icon = p.icon || 'coins';
+  const p = { ...preset, ...(x || {}) }, amt = amountIn(x?.amount), title = h('input', { class: 'inp mo-title', value: p.title || '', maxlength: 60, placeholder: 'What was it?', 'aria-label': 'What was it' }); let icon = p.icon || 'coins';
   const ic = h('div'), drawIc = () => { const k = iconPicker('supply', icon); ic.replaceChildren(k.el); ic.value = k.value; }; drawIc();
   const paid = whoPicker([x?.paidBy || 'me'], { one: true }), out = h('div', { class: 'mo-each', 'aria-live': 'polite' }), exact = {}; let uneven = !!x?.exact;
   const who = whoPicker(x ? x.who : folk().map(q => q.id), { all: true, onChange: () => sum() }), parts = h('div', { class: 'mo-parts' });
   const sum = () => { const total = CO.hal(amt.value), ids = who.value(); if (!total || !ids.length) { out.textContent = ids.length ? '' : 'Pick at least one'; parts.replaceChildren(); return; }
     if (!uneven) { parts.replaceChildren(); const sh = Object.values(CO.shares({ id: x?.id || 'x', amount: total / 100, who: ids })); out.textContent = ids.length === 1 ? `All of it for ${ids[0] === 'me' ? 'you' : CO.name(S(), ids[0])}` : `${CO.sar(Math.max(...sh))} SAR each`; return; }
-    if (parts.dataset.for !== ids.join() || !parts.children.length) { parts.dataset.for = ids.join(); parts.replaceChildren(...ids.map(id => { const i = h('input', { inputmode: 'decimal', value: exact[id] ?? x?.exact?.[id] ?? '', 'aria-label': `${CO.name(S(), id)}, SAR`, onInput: () => { exact[id] = i.value; left(); } }); exact[id] ??= i.value; return h('label', { class: 'row' }, h('span', { class: 'grow' }, CO.name(S(), id)), i); })); } left(); };
+    if (parts.dataset.for !== ids.join() || !parts.children.length) { parts.dataset.for = ids.join(); parts.replaceChildren(...ids.map(id => { const i = h('input', { class: 'inp', inputmode: 'decimal', value: exact[id] ?? x?.exact?.[id] ?? '', 'aria-label': `${CO.name(S(), id)}, SAR`, onInput: () => { exact[id] = i.value; left(); } }); exact[id] ??= i.value; return h('label', { class: 'row' }, h('span', { class: 'grow' }, CO.name(S(), id)), i); })); } left(); };
   const left = () => { const l = CO.hal(amt.value) - who.value().reduce((a, id) => a + CO.hal(exact[id]), 0); out.textContent = l ? `${CO.sar(l)} SAR ${l > 0 ? 'left to share' : 'too much'}` : 'It adds up'; return !l; };
   amt.addEventListener('input', sum); const un = h('button', { type: 'button', class: `chip${uneven ? ' sel' : ''}`, onClick: () => { uneven = !uneven; un.classList.toggle('sel', uneven); sum(); } }, 'Not the same for everybody');
   const usual = x || preset.title ? [] : CO.usual(S()), low = x || preset.title ? [] : HO.supplyList(S()).filter(q => q.shared && !usual.some(u => u.title === q.name)).slice(0, 4), date = h('input', { type: 'date', value: x?.date || keyOf(new Date()) }), note = h('input', { value: x?.note || '', maxlength: 200 }), ex = extraFields(x);

@@ -28,6 +28,7 @@ function defaults() {
     pros: {},                 // id -> somebody to call {name, trade, phone, note, at}
     notes: {},                // id -> a note about the flat {title, text, until, check, at}
     costs: {},                // id -> money shared in the flat (costs.js) {title, icon, date, amount, paidBy, who: [ids], exact, kind: cost|settle, to, bill, supply, note, until, check, at}
+    cx: {},                   // 'cx-<item id>' -> what became of a line from Citrus's one box (onebox.js) {s: done|ask|no, why, url, item, at}
     photos: {},               // id -> the record of a photo {of: 'thing:<id>' | 'repair:<id>', kind, file (Drive id), name, date, note, at}; the picture itself is in photos.js
     cars: {},                 // id -> {name, istimara, fahas, insurance (expiry dates), serviceMonths, serviceKm, lastService, lastServiceKm, odo, odoAt, at}
     deleted: {},              // tombstones 'chore:<id>' | 'recipe:<id>' | 'meal:<id>' … -> time, so deletions survive merges
@@ -44,7 +45,7 @@ function defaults() {
 // so a collection added here is cleaned on load and merged record by record.
 export const RECORD_MAPS = {
   chores: 'chore', recipes: 'recipe', meals: 'meal', pantry: 'food', shopping: 'shop', bills: 'bill', cars: 'car', supplies: 'supply',
-  things: 'thing', repairs: 'repair', pros: 'pro', notes: 'note', photos: 'photo', costs: 'cost',
+  things: 'thing', repairs: 'repair', pros: 'pro', notes: 'note', photos: 'photo', costs: 'cost', cx: 'cx',
 };
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
 const FIELDS = {

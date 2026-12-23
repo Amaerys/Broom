@@ -5,15 +5,16 @@ import { spawnSync } from 'node:child_process';
 const mode = process.argv[2], self = new URL(import.meta.url).pathname;
 if (!mode) {
   let bad = 0;
-  for (const [m, ui] of [['busy', 'paper'], ['busy', 'arcade'], ['empty', 'clean'], ['old', 'clean']]) bad |= spawnSync(process.execPath, [self, m, ui], { stdio: 'inherit' }).status;
+  for (const [m, ui] of [['busy', 'paper'], ['busy', 'arcade'], ['empty', 'clean'], ['old', 'clean'], ['link', 'paper']]) bad |= spawnSync(process.execPath, [self, m, ui], { stdio: 'inherit' }).status;
   process.exit(bad);
 }
 const NOW = '2026-12-24T13:30:00+03:00', S = () => window.__calamansi.store.get(), clone = (x) => JSON.parse(JSON.stringify(x));
 let state, shifts;
 if (mode === 'old') ({ state, shifts } = await import('./fixture.mjs'));
-else { const L = await import('./lab/seed.js'); state = L.seed(mode, new Date(NOW)); shifts = L.shifts(new Date(NOW)); }
+else { const L = await import('./lab/seed.js'); state = L.seed(mode === 'link' ? 'busy' : mode, new Date(NOW)); shifts = L.shifts(new Date(NOW)); }
 const before = clone(state);
-await boot({ time: mode === 'old' ? '2026-11-17T21:30:00+03:00' : NOW, ui: process.argv[3] || 'paper', store: { 'calamansi.state.v1': state, 'calamansi.shifts': shifts } });
+const line1 = Buffer.from(JSON.stringify({ id: 'zz99', to: 'calamansi', type: 'bill', date: '2026-12-24', data: { title: 'Test club', sar: 30, every: 0 }, raw: 'club 30' })).toString('base64url');
+await boot({ hash: mode === 'link' ? `?do=take&from=citrus#item=${line1}` : '', time: mode === 'old' ? '2026-11-17T21:30:00+03:00' : NOW, ui: process.argv[3] || 'paper', store: { 'calamansi.state.v1': state, 'calamansi.shifts': shifts } });
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2B00}-\u{2BFF}\u{FE0F}]/u, tab = (v) => press($(`nav.tabs button[data-view=${v}]`));
 const clean = (where) => {
   const all = document.body.textContent, m = EMOJI.exec(all);
@@ -31,6 +32,10 @@ if (mode === 'old') {
     }
   }
   done(`walk ${mode}`);
+}
+if (mode === 'link') {   // a line from Citrus by link: shown, saved only by a press
+  await wait(300); ok('the sheet shows it', /A new bill: Test club, 30 SAR/.test(text('.sheet'))); ok('nothing is saved yet', !S().bills['cx-zz99']); ok('the address is clean', !/item=/.test(location.href)); clean('the link');
+  await press(byText('.sheet .btn', 'Save')); ok('a press saves it', S().bills['cx-zz99']?.amount === 30 && S().cx['cx-zz99'].s === 'done'); await wait(300); await press(byText('.t-btn', 'Undo')); ok('Undo takes it back', !S().bills['cx-zz99']); done(`walk ${mode}`);
 }
 clean('Today');
 if (mode === 'empty') {
