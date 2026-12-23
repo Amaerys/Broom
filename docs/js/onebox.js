@@ -22,7 +22,7 @@ export function clean(x) {
 }
 const norm = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Exactly this name, else the ones that say nearly the same: one word out of three is a guess, not a match. */
-export function match(list, name) { const n = norm(name), nameOf = (x) => norm(x.title || x.name), same = list.filter(x => nameOf(x) === n); return same.length ? same : list.filter(x => { const m = nameOf(x); return n.length > 2 && m.length > 2 && ((` ${m} `.includes(` ${n} `) && n.split(' ').length * 2 >= m.split(' ').length) || ` ${n} `.includes(` ${m} `)); }); }
+export function match(list, name) { const n = norm(name), nameOf = (x) => norm(x.title || x.name), same = list.filter(x => nameOf(x) === n); return same.length ? same : list.filter(x => { const m = nameOf(x); return n.length > 2 && m.length > 2 && ((` ${m} `.includes(` ${n} `) && n.split(' ').length * 2 >= m.split(' ').length) || (` ${n} `.includes(` ${m} `) && m.split(' ').length * 2 >= n.split(' ').length)); }); }
 /** For choosing: what shares the start of a word comes first. */
 const near = (list, name) => { const w = norm(name).split(' ').filter(x => x.length > 2).map(x => x.slice(0, 5)), pts = (x) => norm(x.title || x.name).split(' ').filter(m => w.some(q => m.startsWith(q))).length; return [...list].sort((a, b) => pts(b) - pts(a)); };
 const poolOf = (s, t) => t === 'bill-paid' ? L.billList(s).filter(b => !b.done) : t === 'chore-done' ? C.choreList(s) : HO.supplyList(s);
@@ -34,7 +34,7 @@ function put(s, it, target) {
   const d = it.data, id = `cx-${it.id}`, day = it.date;
   if (it.type === 'bill') { const out = L.saveBill(s, { id, title: d.name, amount: d.sar || 0, due: d.due || day, every: d.every, src: 'citrus' }); return { s: note(out, it, { s: 'done', url: `${SITE}?do=open&id=${id}` }), text: `${d.name}: a new bill` }; }
   if (it.type === 'bill-paid') { const b = target, sum = d.sar || b.amount; let out = L.payBill(d.sar ? L.updateBill(s, b.id, { amount: d.sar }) : s, b.id, new Date()); if (b.split?.length > 1 && sum) out = CO.saveCost(out, { id, title: b.title, icon: b.icon, amount: sum, paidBy: 'me', who: b.split, bill: b.id, date: day, src: 'citrus' }); return { s: note(out, it, { s: 'done', url: `${SITE}?do=open&id=${encodeURIComponent(b.id)}` }), text: `${b.title}: paid${d.sar ? `, ${CO.sar(CO.hal(d.sar))} SAR` : ''}` }; }
-  if (it.type === 'chore-done') return { s: note(C.markDone(s, target.id, day, C.shared(target) ? 'me' : null), it, { s: 'done', url: `${SITE}?do=open&id=${encodeURIComponent(target.id)}` }), text: `${target.title}: done` };
+  if (it.type === 'chore-done') return { s: note(C.markDone(s, target.id, day, C.shared(target) ? 'me' : null), it, { s: 'done', url: `${SITE}?do=open&id=${encodeURIComponent(target.id)}` }), text: `${target.title}: done`, drop: target.next || null };
   const out = target ? HO.setLevel(s, target.id, d.level) : HO.setLevel(HO.addSupply(s, { id, name: d.name, src: 'citrus' }), id, d.level); return { s: note(out, it, { s: 'done', url: `${SITE}?do=open&id=${encodeURIComponent(target?.id || id)}` }), text: `${target?.name || d.name}: to buy` };
 }
 /** Take one item that Citrus's own file holds (he has said yes there). → { s, text } text '' when nothing happened. */
@@ -45,7 +45,7 @@ export function take(s, raw) {
   return { s: note(s, it, { s: 'ask', why: hits.length ? `Several ${what === 'supply' ? 'supplies' : what + 's'} have that name` : `No ${what} has that name`, item: it }), text: '', asks: true };
 }
 /** Everything in the file. */
-export function takeAll(s, file) { let o = s; const said = []; if (isObj(file) && +file.contract === 1 && Array.isArray(file.items)) for (const x of file.items.slice(0, 200)) { const r = take(o, x); o = r.s; if (r.text) said.push(r.text); } return { s: o, said }; }
+export function takeAll(s, file) { let o = s; const said = [], drops = []; if (isObj(file) && +file.contract === 1 && Array.isArray(file.items)) for (const x of file.items.slice(0, 200)) { const r = take(o, x); o = r.s; if (r.text) said.push(r.text); if (r.drop) drops.push(r.drop); } return { s: o, said, drops }; }
 /** What waits for an answer, with what it could mean. */
 export function asking(s) { return Object.values(s.cx || {}).filter(x => x.s === 'ask' && isObj(x.item) && clean({ ...x.item, to: 'calamansi' })).sort((a, b) => (a.at || 0) - (b.at || 0)).map(x => { const it = clean({ ...x.item, to: 'calamansi' }), pool = poolOf(s, it.type), hits = match(pool, it.data.name); return { ...x, item: it, choices: (hits.length ? hits : near(pool, it.data.name)).slice(0, 8), fresh: it.type === 'supply' }; }); }
 export const answer = (s, x, target) => put(s, x.item, target);

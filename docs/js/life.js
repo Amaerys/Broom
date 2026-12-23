@@ -72,4 +72,4 @@ export const billList = (s, now = new Date()) => rec(s.bills).map(b => current(b
 /** Bills waiting on you: overdue, or inside their reminder window. */
 export const billsDue = (s, now = new Date()) => billList(s, now).filter(b => !b.done && daysUntil(b.due, now) <= b.remind);
 /** Roughly what the repeating bills cost you per month: of a shared one only your part. */
-export const monthly = (s) => Math.round(billList(s).filter(b => !b.done && b.every && b.amount).reduce((t, b) => t + b.amount / b.every / (b.split?.includes('me') ? b.split.length : 1), 0));
+export const monthly = (s) => Math.round(billList(s).filter(b => !b.done && b.every && b.amount).reduce((t, b) => t + b.amount / b.every * (b.split?.length > 1 ? (b.split.includes('me') ? 1 / b.split.length : 0) : 1), 0));

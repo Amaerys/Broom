@@ -5,7 +5,6 @@ import { hint } from './hint.js';
 import { onHold } from './hold.js';
 import { recall, keep } from './keep.js';
 import { extraFields } from './extra-ui.js';
-import { checkChip } from './memory-ui.js';
 import * as CO from './costs.js';
 import * as HO from './house.js';
 import * as L from './life.js';
@@ -41,9 +40,9 @@ export function costSheet(x = null, preset = {}) {
   let buy = preset.buy || ''; const pick = (t, i, sup = '') => { title.value = t; icon = i; buy = sup; drawIc(); };
   const save = () => {
     if (!CO.hal(amt.value)) return amt.focus(); if (!who.value().length) return; if (uneven && !left()) return toast('The parts don’t add up yet'); const id = x?.id || 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    ctx.update(s => { let o = CO.saveCost(s, { ...p, id, title: title.value, icon: ic.value(), amount: amt.value, paidBy: paid.value()[0], who: who.value(), exact: uneven ? Object.fromEntries(who.value().map(q => [q, exact[q]])) : null, date: date.value, note: note.value, ...ex.value() }); if (buy && !x && o.supplies?.[buy]) o = HO.markBought(o, buy, date.value || keyOf(new Date()), paid.value()[0]); return o; });
+    ctx.update(s => { let o = CO.saveCost(s, { ...p, ...(s.costs?.[id] || {}), id, title: title.value, icon: ic.value(), amount: amt.value, paidBy: paid.value()[0], who: who.value(), exact: uneven ? Object.fromEntries(who.value().map(q => [q, exact[q]])) : null, date: date.value, note: note.value, ...ex.value() }); if (buy && !x && o.supplies?.[buy]) o = HO.markBought(o, buy, date.value || keyOf(new Date()), paid.value()[0]); return o; });
     box.close(); ctx.render(); const c = S().costs?.[id]; if (c) toast(`${c.title}: ${CO.sar(CO.hal(c.amount))} SAR`, 'ok', { action: { label: 'Tell the flat', run: () => groupSheet({ cost: c }) } }); };
-  const box = ctx.sheet([h('h2', {}, x ? 'Change it' : 'A shared cost'), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), title, usual.length || low.length ? h('div', { class: 'chips mo-usual no-swipe' }, usual.map(u => h('button', { type: 'button', class: 'chip', onClick: () => { pick(u.title, u.icon); if (!amt.value) { amt.value = u.amount; sum(); } } }, pic(u.icon, 20), u.title)), low.map(q => h('button', { type: 'button', class: 'chip', onClick: () => pick(q.name, q.icon, q.id) }, pic(q.icon, 20), q.name))) : null, x ? checkChip('costs', x) : null,
+  const box = ctx.sheet([h('h2', {}, x ? 'Change it' : 'A shared cost'), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), title, usual.length || low.length ? h('div', { class: 'chips mo-usual no-swipe' }, usual.map(u => h('button', { type: 'button', class: 'chip', onClick: () => { pick(u.title, u.icon); if (!amt.value) { amt.value = u.amount; sum(); } } }, pic(u.icon, 20), u.title)), low.map(q => h('button', { type: 'button', class: 'chip', onClick: () => pick(q.name, q.icon, q.id) }, pic(q.icon, 20), q.name))) : null,
     field('Who paid?', paid.el), field('Between', who.el), h('div', { class: 'row wrap mo-sum' }, out, un), parts, h('details', { open: x?.note || x?.check || x?.until ? '' : null }, h('summary', { class: 'small lf-more' }, 'Day, picture, note'), field('Day', date), ic, field('Note', note), ex.el),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'), x ? h('button', { class: 'btn', onClick: () => { box.close(); groupSheet({ cost: x }); } }, 'Tell the flat') : null, x ? h('button', { class: 'btn danger', onClick: () => { box.close(); drop(x); } }, 'Remove') : null)]);
   box.box.classList.add('mm-sheet', 'ch-sheet'); sum(); amt.focus(); amt.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
@@ -57,7 +56,7 @@ export function payAsk(b) {
   const go = () => { if (!CO.hal(amt.value)) return amt.focus(); const before = S(), who = paid.value()[0], now = new Date(), id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), a = CO.hal(amt.value) / 100;
     ctx.update(s => { let o = L.payBill(L.updateBill(s, b.id, { amount: a, payer: who }), b.id, now); return !shared ? o : CO.saveCost(o, { id, title: b.title, icon: b.icon, amount: a, paidBy: who, who: b.split, bill: b.id }); }); box.close(); ctx.render(); ctx.cheer?.();
     toast(`${b.title}: ${CO.sar(CO.hal(a))} SAR paid${shared ? ' and shared' : ''}`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); };
-  const box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 40), h('h2', { class: 'grow' }, b.title)), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), shared ? field('Who paid?', paid.el) : null, out, h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: go }, 'Paid ✓'))]); box.box.classList.add('mm-sheet', 'ch-sheet');
+  const box = ctx.sheet([h('div', { class: 'row pc-h' }, pic(b.icon, 40), h('h2', { class: 'grow' }, b.title)), h('div', { class: 'row mo-top' }, amt, h('b', {}, 'SAR')), shared ? field('Who paid?', paid.el) : null, L.behind(b) >= 2 ? h('div', { class: 'small muted' }, `For the one due ${fmtDate(fromKey(b.due))}. ${L.behind(b)} are waiting.`) : null, out, h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: go }, 'Paid ✓'))]); box.box.classList.add('mm-sheet', 'ch-sheet');
 }
 
 // ───────────────────────── a message for the flat's group

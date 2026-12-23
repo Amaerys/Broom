@@ -32,7 +32,7 @@ export const kindOf = (k) => KINDS[k] || KINDS.other;
 export const carePlan = (kind) => kindOf(kind).care.map(([title, every, how, who = ''], i) => ({ id: `${kind}${i}`, title, every, how, who, last: '' }));
 
 // ───────────────────────── saving: every function rebuilds the record from the fields it knows
-const cleanCare = (list) => (Array.isArray(list) ? list : []).filter(c => c && txt(c.title)).slice(0, 12).map(c => ({ id: txt(c.id, 24) || 'c' + uid(), title: txt(c.title, 60), every: Math.max(1, Math.min(7300, Math.round(+c.every) || 90)), last: day(c.last), how: txt(c.how, 300), who: ['pro', 'home'].includes(c.who) ? c.who : '', ...(isKey(c.snooze) ? { snooze: c.snooze } : {}) }));
+const cleanCare = (list) => (Array.isArray(list) ? list : []).filter(c => c && txt(c.title)).slice(0, 12).map(c => ({ id: txt(c.id, 24) || 'c' + uid(), title: txt(c.title, 60), every: Math.max(1, Math.min(7300, Math.round(+c.every) || 90)), last: day(c.last), how: txt(c.how, 300), who: ['pro', 'home'].includes(c.who) ? c.who : '', ...(isKey(c.snooze) ? { snooze: c.snooze } : {}), ...(c.at ? { at: +c.at || 0 } : {}) }));   // at: each check has its own edit time, so two devices can tick two checks
 const CLEAN = {
   things: (x) => ({ name: txt(x.name, 50), kind: KINDS[x.kind] ? x.kind : 'other', icon: txt(x.icon, 16) || kindOf(x.kind).icon, room: txt(x.room, 40), brand: txt(x.brand, 40), model: txt(x.model, 60), serial: txt(x.serial, 60), bought: day(x.bought), shop: txt(x.shop, 60), price: money(x.price), warranty: day(x.warranty), where: txt(x.where, 120), note: txt(x.note, 600), care: cleanCare(x.care), stop: x.stop && txt(x.stop.why || x.stop, 120) ? { why: txt(x.stop.why || x.stop, 120), at: day(x.stop.at) || keyOf(new Date()) } : null }),
   repairs: (x) => ({ title: txt(x.title, 80), thing: txt(x.thing, 40), room: txt(x.room, 40), icon: txt(x.icon, 16) || 'wrench', type: txt(x.type, 24), date: day(x.date) || keyOf(new Date()), status: ['open', 'booked', 'done', 'unsure'].includes(x.status) ? x.status : 'open', danger: !!x.danger, checked: day(x.checked), when: x.when && isKey(x.when.date) ? { date: x.when.date, start: Math.max(0, Math.min(1439, +x.when.start || 0)), mins: Math.max(15, Math.min(720, +x.when.mins || 120)), eventId: String(x.when.eventId || ''), calendarId: String(x.when.calendarId || ''), key: String(x.when.key || '') } : null, fixedAt: day(x.fixedAt), by: txt(x.by, 60), cost: money(x.cost), paidBy: txt(x.paidBy, 40), warranty: day(x.warranty), note: txt(x.note, 600) }),
@@ -51,7 +51,11 @@ export const list = (s, coll) => Object.values(s[coll] || {});
 export const ended = (x, now = new Date()) => !!x.until && x.until < keyOf(now);
 
 const byName = (a, b) => (a.name || a.title).localeCompare(b.name || b.title);
-export const things = (s, now = new Date()) => list(s, 'things').filter(x => !ended(x, now)).sort((a, b) => (b.stop ? 1 : 0) - (a.stop ? 1 : 0) || byName(a, b));
+/** A device as it stands: out of use as long as a danger on it has no professional's word, whatever its own record says (another device, or a
+ *  sheet that was open, may have written an older copy of it). */
+export const withStop = (s, x) => { if (!x || x.stop) return x; const d = list(s, 'repairs').find(r => r.thing === x.id && r.danger && !r.checked); return d ? { ...x, stop: { why: d.title, at: d.date } } : x; };
+export const thing = (s, id) => withStop(s, s.things?.[id]) || null;
+export const things = (s, now = new Date()) => list(s, 'things').map(x => withStop(s, x)).filter(x => x.stop || !ended(x, now)).sort((a, b) => (b.stop ? 1 : 0) - (a.stop ? 1 : 0) || byName(a, b));
 export const pros = (s) => list(s, 'pros').sort(byName);
 export const openRepairs = (s) => list(s, 'repairs').filter(r => r.status !== 'done').sort((a, b) => (b.danger ? 1 : 0) - (a.danger ? 1 : 0) || a.date.localeCompare(b.date));
 export const pastRepairs = (s) => list(s, 'repairs').filter(r => r.status === 'done').sort((a, b) => (b.fixedAt || b.date).localeCompare(a.fixedAt || a.date));
@@ -60,14 +64,14 @@ export const photosOf = (s, ref) => list(s, 'photos').filter(p => p.of === ref).
 export const roomFor = (s, x) => (x.room && roomOf(s, x.room) ? x.room : (rooms(s).find(r => r.kind === (x.room || kindOf(x.kind).room)) || {}).id) || '';
 export const repairRoom = (s, r) => r.room && roomOf(s, r.room) ? r.room : s.things?.[r.thing] ? roomFor(s, s.things[r.thing]) : '';
 /** Out of use, or something dangerous is open there. */
-export const brokenIn = (s, roomId) => [...things(s).filter(t => t.stop && roomFor(s, t) === roomId), ...openRepairs(s).filter(r => r.danger && !s.things?.[r.thing]?.stop && repairRoom(s, r) === roomId).map(r => ({ id: r.id, name: r.title }))];
+export const brokenIn = (s, roomId) => [...things(s).filter(t => t.stop && roomFor(s, t) === roomId), ...openRepairs(s).filter(r => r.danger && !thing(s, r.thing)?.stop && repairRoom(s, r) === roomId).map(r => ({ id: r.id, name: r.title }))];
 
 // ───────────────────────── care: when it is due. Nothing known about the last time: it is asked once on its own page, never pushed
 const daysTo = (k, now) => Math.round((fromKey(k) - startOfDay(now)) / 864e5);
 export function careState(c, now = new Date()) { if (!c.last && !c.snooze) return { days: null, due: '', cls: 'ask', text: 'When was it last done?' }; let d = c.last ? keyOf(addDays(fromKey(c.last), c.every)) : c.snooze; if (c.snooze && c.snooze > d) d = c.snooze; const n = daysTo(d, now); return { days: n, due: d, cls: n < 0 ? 'due' : n <= 3 ? 'soon' : 'ok', text: n < 0 ? 'Its day has come' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 60 ? `In ${n} days` : `In ${Math.round(n / 30.4)} months` }; }
 export const careDue = (s, now = new Date(), within = 0) => things(s, now).filter(t => !t.stop).flatMap(t => t.care.map(c => ({ thing: t, care: c, ...careState(c, now) }))).filter(x => x.days != null && x.days <= within).sort((a, b) => a.days - b.days);
 export const careUnknown = (s) => things(s).filter(t => kindOf(t.kind).safety && !t.stop).flatMap(t => t.care.filter(c => !c.last && !c.snooze && c.every <= 400).map(c => ({ thing: t, care: c })));
-const mapCare = (s, id, cid, p) => { const t = s.things?.[id]; return t ? patch(s, 'things', id, { care: t.care.map(c => c.id === cid ? { ...c, ...p } : c) }) : s; };
+const mapCare = (s, id, cid, p) => { p = { ...p, at: Date.now() }; const t = s.things?.[id]; return t ? patch(s, 'things', id, { care: t.care.map(c => c.id === cid ? { ...c, ...p } : c) }) : s; };
 export const careDone = (s, id, cid, date = keyOf(new Date())) => mapCare(s, id, cid, { last: date, snooze: '' });
 export const careLater = (s, id, cid, date) => mapCare(s, id, cid, { snooze: date });
 /** Warranties that end within `within` days (and are not over yet). */
@@ -79,11 +83,23 @@ export const stopUse = (s, id, why, date = keyOf(new Date())) => patch(s, 'thing
 export function report(s, r) { const id = r.id || 'r' + uid(); let out = save(s, 'repairs', { ...r, id }); if (r.danger && r.thing && out.things?.[r.thing]) out = stopUse(out, r.thing, r.title, r.date); return out; }
 /** Fixed. A dangerous one stays open, and its device out of use, until `checked` says a professional looked at it: `fixedAt` then only says when it was worked on. */
 export function fixed(s, id, p = {}) {
-  const r = s.repairs?.[id]; if (!r) return s; const at = day(p.fixedAt) || keyOf(new Date()), ok = !r.danger || !!p.checked || !!r.checked;
-  let out = patch(s, 'repairs', id, { ...p, status: ok ? 'done' : 'open', fixedAt: at, checked: p.checked ? at : r.checked, when: null });
-  if (ok && r.thing && out.things?.[r.thing]?.stop && !unchecked(out, r.thing).length) out = patch(out, 'things', r.thing, { stop: null });
+  const r = s.repairs?.[id]; if (!r) return s; const at = day(p.fixedAt) || keyOf(new Date()), ok = !r.danger || !!p.checked || !!r.checked, today = keyOf(new Date());
+  let out = patch(s, 'repairs', id, { ...p, status: ok ? 'done' : 'open', fixedAt: at, checked: p.checked ? today : r.checked, when: null });
+  if (ok && r.danger && r.thing && out.things?.[r.thing]?.stop && !unchecked(out, r.thing).length) out = patch(out, 'things', r.thing, { stop: null });
   return out;
 }
+/** It broke again. An old professional's word does not count for the new fault. */
+export function reopen(s, id) { const r = s.repairs?.[id]; if (!r) return s; let out = patch(s, 'repairs', id, { status: 'open', fixedAt: '', checked: '' }); if (r.danger && out.things?.[r.thing]) out = stopUse(out, r.thing, r.title); return out; }
+/** Everything the edit sheet changes, on the record as it is now. */
+export function editRepair(s, id, p) {
+  const r = s.repairs?.[id]; if (!r) return save(s, 'repairs', { ...p, id }); const again = r.status === 'done' && p.status !== 'done', done = p.status === 'done';
+  let out = save(s, 'repairs', { ...r, ...p, id, ...(again ? { checked: '' } : {}), ...(done ? { when: null, fixedAt: p.fixedAt || r.fixedAt || keyOf(new Date()) } : {}), ...(p.status === 'booked' && !r.when ? { status: 'open' } : {}) });
+  const n = out.repairs[id]; if (n?.danger && !n.checked && out.things?.[n.thing]) out = stopUse(out, n.thing, n.title, r.date); return out;
+}
+/** The edit sheet of a thing: its fields on the record as it is now; what was ticked or stopped meanwhile stays. */
+export function editThing(s, id, p) { const t = s.things?.[id]; if (!t) return save(s, 'things', { ...p, id }); const was = new Map(t.care.map(c => [c.id, c])); return save(s, 'things', { ...t, ...p, id, stop: withStop(s, t).stop, care: p.care.map(c => { const o = was.get(c.id); return o ? { ...c, last: o.last, snooze: o.snooze, at: o.at } : c; }) }); }
+/** With its photos. → the state; `gone` are the photo records, for the pictures themselves. */
+export function removeAll(s, coll, id) { const gone = photosOf(s, `${PREFIX[coll]}:${id}`); let out = remove(s, coll, id); for (const p of gone) out = remove(out, 'photos', p.id); return { s: out, gone }; }
 const unchecked = (s, thing) => repairsOf(s, thing).filter(x => x.danger && !x.checked);
 export const backInUse = (s, id, date = keyOf(new Date())) => { let out = patch(s, 'things', id, { stop: null }); for (const r of repairsOf(out, id)) if (r.danger && !r.checked) out = patch(out, 'repairs', r.id, { checked: date, ...(r.fixedAt ? { status: 'done' } : {}) }); return out; };
 export const spent = (s, from = '', to = '9999') => { const l = pastRepairs(s).filter(r => r.cost && (r.fixedAt || r.date) >= from && (r.fixedAt || r.date) <= to); return { n: l.length, sum: Math.round(l.reduce((a, r) => a + r.cost, 0) * 100) / 100 }; };
@@ -93,8 +109,11 @@ export const toCheck = (s) => ['things', 'repairs', 'pros', 'notes', 'bills', 'c
 /** What Today shows, most important first. */
 export function needs(s, now = new Date()) {
   const t = keyOf(now), out = [];
-  for (const x of things(s, now)) if (x.stop) out.push({ kind: 'stop', id: x.id, icon: x.icon, title: `${x.name} is out of use`, sub: x.stop.why, danger: true });
-  for (const r of openRepairs(s)) { if (r.when && r.when.date >= t) { const n = daysTo(r.when.date, now); if (n <= 2) out.push({ kind: 'visit', id: r.id, icon: r.icon, title: r.title, when: r.when, days: n }); } else if (!s.things?.[r.thing]?.stop) out.push({ kind: 'repair', id: r.id, icon: r.icon, title: r.title, danger: r.danger, days: -daysTo(r.date, now), missed: !!r.when, waits: !!(r.danger && r.fixedAt) }); }
+  const stopped = new Set(); for (const x of things(s, now)) if (x.stop && stopped.add(x.id)) out.push({ kind: 'stop', id: x.id, icon: x.icon, title: `${x.name} is out of use`, sub: x.stop.why, danger: true });
+  for (const r of openRepairs(s)) { const ahead = r.when && r.when.date >= t;
+    if (r.danger && !stopped.has(r.thing)) out.push({ kind: 'repair', id: r.id, icon: r.icon, title: r.title, danger: true, days: -daysTo(r.date, now), when: ahead ? r.when : null, missed: !!r.when && !ahead, waits: !!r.fixedAt });   // a planned visit never hides a danger
+    else if (ahead) { const n = daysTo(r.when.date, now); if (n <= 2) out.push({ kind: 'visit', id: r.id, icon: r.icon, title: r.title, when: r.when, days: n }); } else if (!stopped.has(r.thing)) out.push({ kind: 'repair', id: r.id, icon: r.icon, title: r.title, danger: false, days: -daysTo(r.date, now), missed: !!r.when }); }
+  out.sort((a, b) => (b.danger ? 1 : 0) - (a.danger ? 1 : 0));
   for (const c of careDue(s, now)) out.push({ kind: 'care', id: c.thing.id, care: c.care, icon: c.thing.icon, title: c.care.title, sub: c.thing.name, days: c.days });
   for (const w of warranties(s, now)) out.push({ kind: 'warranty', id: w.id, coll: w.coll, icon: w.icon, title: `${w.name}: warranty ends`, date: w.date, days: w.days });
   return out;

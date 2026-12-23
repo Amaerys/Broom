@@ -12,6 +12,7 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), dmy = (k
 const TOMB = { ...M.PREFIX, bills: 'bill', supplies: 'supply', chores: 'chore' };
 const WORDS = { things: 'Thing', repairs: 'Repair', pros: 'To call', notes: 'Note', bills: 'Bill', supplies: 'Supply', chores: 'Chore' };
 const PUT = { bills: (s, x) => L.saveBill(s, { ...x, due: x.due || L.nextOn(1) }), supplies: (s, x) => HO.addSupply(s, x), chores: (s, x) => C.addChore(s, x) };
+const NAME = { things: 'name', pros: 'name', supplies: 'name' };   // the others have a title
 const iconOf = (coll, x) => x.icon || { things: M.kindOf(x.kind).icon, repairs: 'wrench', pros: 'person', notes: 'note', bills: 'receipt', supplies: 'bottle', chores: 'broom' }[coll];
 export const isAdd = (j) => isObj(j) && j.app === 'calamansi' && j.kind === 'broom-add';
 /** What a file holds, and how it stands here: 'new', 'here' (already in Broom) or 'gone' (you removed it). */
@@ -19,10 +20,10 @@ export function readAdd(j, s) {
   if (!isAdd(j)) return { ok: false, error: 'This is not a file for Broom.' }; if (+j.contract > 1) return { ok: false, error: 'This file needs a newer Broom. Update first.' };
   const items = [];
   for (const coll of Object.keys(WORDS)) for (const raw of (Array.isArray(j[coll]) ? j[coll] : []).slice(0, 200)) {
-    if (!isObj(raw)) continue; const name = plain(raw.name || raw.title || '').slice(0, 80), id = /^[\w-]{3,60}$/.test(raw.id || '') ? raw.id : ''; if (!name || !id) continue;
-    const x = { ...raw, id, src: 'file' }; if (raw.name) x.name = name; else x.title = name; delete x.danger; delete x.stop; delete x.when; delete x.next;
+    if (!isObj(raw)) continue; const name = plain(raw.name || raw.title || '').slice(0, 80), id = /^[\w-]{3,40}$/.test(raw.id || '') ? raw.id : ''; if (!name || !id) continue;
+    const x = { ...raw, id, src: 'file' }; delete x.name; delete x.title; x[NAME[coll] || 'title'] = name; const bought = Array.isArray(x.bought) ? x.bought[x.bought.length - 1] : x.bought; delete x.danger; delete x.stop; delete x.when; delete x.next;
     if (coll === 'things' && !Array.isArray(x.care)) x.care = M.carePlan(x.kind);
-    const sub = [WORDS[coll], x.amount ? `${x.amount} SAR` : '', x.due ? `due ${dmy(x.due)}` : '', x.bought ? `bought ${dmy(x.bought)}` : '', x.warranty ? `warranty to ${dmy(x.warranty)}` : '', x.date ? `since ${dmy(x.date)}` : '', x.until ? `until ${dmy(x.until)}` : ''].filter(Boolean).join(' · ');
+    const sub = [WORDS[coll], x.amount ? `${x.amount} SAR` : '', dmy(x.due) ? `due ${dmy(x.due)}` : '', dmy(bought) ? `bought ${dmy(bought)}` : '', dmy(x.warranty) ? `warranty to ${dmy(x.warranty)}` : '', dmy(x.date) ? `since ${dmy(x.date)}` : '', dmy(x.until) ? `until ${dmy(x.until)}` : ''].filter(Boolean).join(' · ');
     items.push({ coll, x, name, sub, check: String(x.check || '').slice(0, 160), icon: iconOf(coll, x), at: s[coll]?.[id] ? 'here' : s.deleted?.[`${TOMB[coll]}:${id}`] ? 'gone' : 'new' });
   }
   return items.length ? { ok: true, title: plain(j.title || '').slice(0, 80) || 'Facts about the flat', items } : { ok: false, error: 'There is nothing in this file for Broom.' };

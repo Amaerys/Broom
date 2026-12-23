@@ -9,7 +9,7 @@ export const READY = [
   { id: 'newmate', title: 'Somebody new in the flat', icon: 'wave', items: ['Keys and cards', 'The flat’s group', 'Where the main breaker and the water valve are', 'What to do when there is a smell of gas or a shock', 'Which shelf, which drawer', 'Turns for chores and supplies', 'How the costs are shared, from which day', 'Quiet hours, because of night shifts'] },
 ];
 const txt = (v, n) => String(v ?? '').trim().slice(0, n);
-const clean = (items) => (Array.isArray(items) ? items : []).map(i => typeof i === 'string' ? { t: i } : i).filter(i => i && txt(i.t, 120)).slice(0, 60).map(i => ({ id: txt(i.id, 24) || 'i' + uid(), t: txt(i.t, 120), on: !!i.on }));
+const clean = (items) => (Array.isArray(items) ? items : []).map(i => typeof i === 'string' ? { t: i } : i).filter(i => i && txt(i.t, 120)).slice(0, 200).map(i => ({ id: txt(i.id, 24) || 'i' + uid(), t: txt(i.t, 120), on: !!i.on, ...(i.at ? { at: +i.at || 0 } : {}) }));
 /** All lists: the ready-made ones as they are or as you changed them, then your own. Removed ones stay away. */
 export function lists(s) {
   const mine = Object.fromEntries(Object.entries(s.lists || {}).map(([id, l]) => [id, { ...l, id }])), ready = READY.filter(r => mine[`list-${r.id}`] || !s.deleted?.[`list:list-${r.id}`]).map(r => mine[`list-${r.id}`] || { id: `list-${r.id}`, title: r.title, icon: r.icon, items: r.items.map((t, i) => ({ id: `${r.id}${i}`, t, on: false })), ready: true });
@@ -17,8 +17,8 @@ export function lists(s) {
 }
 export const listOf = (s, id) => lists(s).find(l => l.id === id) || null;
 export function saveList(s, l) { const title = txt(l.title, 50); if (!title) return s; const id = txt(l.id, 40) || 'l' + uid(); return { ...s, lists: { ...(s.lists || {}), [id]: { id, title, icon: txt(l.icon, 16) || 'check', items: clean(l.items), at: Date.now() } } }; }
-export const tick = (s, id, item) => { const l = listOf(s, id); return l ? saveList(s, { ...l, items: l.items.map(i => i.id === item ? { ...i, on: !i.on } : i) }) : s; };
-export const startOver = (s, id) => { const l = listOf(s, id); return l ? saveList(s, { ...l, items: l.items.map(i => ({ ...i, on: false })) }) : s; };
+export const tick = (s, id, item) => { const l = listOf(s, id); return l ? saveList(s, { ...l, items: l.items.map(i => i.id === item ? { ...i, on: !i.on, at: Date.now() } : i) }) : s; };
+export const startOver = (s, id) => { const l = listOf(s, id); return l ? saveList(s, { ...l, items: l.items.map(i => ({ ...i, on: false, at: Date.now() })) }) : s; };
 export function removeList(s, id) { const m = { ...(s.lists || {}) }; delete m[id]; return { ...s, lists: m, deleted: { ...(s.deleted || {}), [`list:${id}`]: Date.now() } }; }
 export const left = (l) => l.items.filter(i => !i.on).length;
 export const started = (l) => l.items.some(i => i.on) && left(l) > 0;

@@ -36,8 +36,8 @@ export function listSheet(id) {
   draw();
 }
 export function editList(l = null) {
-  const title = h('input', { value: l?.title || '', maxlength: 50, placeholder: 'e.g. Ramadan evenings' }), area = h('textarea', { rows: 12, maxlength: 7000, value: (l?.items || []).map(i => i.t).join('\n'), placeholder: 'One line for each' }), ic = iconPicker('thing', l?.icon || 'box');
-  const box = ctx.sheet([h('h2', {}, l ? 'Change the list' : 'A new list'), h('div', { class: 'field' }, h('label', {}, 'Name'), title), h('div', { class: 'field' }, h('label', {}, 'One line for each'), area), h('details', {}, h('summary', { class: 'small lf-more' }, 'Picture'), ic.el), h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { if (!title.value.trim()) return title.focus(); const old = new Map((l?.items || []).map(i => [i.t, i])); ctx.update(s => LI.saveList(s, { id: l?.id, title: title.value, icon: ic.value(), items: area.value.split('\n').map(t => t.trim()).filter(Boolean).map(t => old.get(t) || { t }) })); box.close(); ctx.render(); } }, 'Save'),
+  const title = h('input', { value: l?.title || '', maxlength: 50, placeholder: 'e.g. Ramadan evenings' }), area = h('textarea', { rows: 12, maxlength: 20000, value: (l?.items || []).map(i => i.t).join('\n'), placeholder: 'One line for each' }), ic = iconPicker('thing', l?.icon || 'box');
+  const box = ctx.sheet([h('h2', {}, l ? 'Change the list' : 'A new list'), h('div', { class: 'field' }, h('label', {}, 'Name'), title), h('div', { class: 'field' }, h('label', {}, 'One line for each'), area), h('details', {}, h('summary', { class: 'small lf-more' }, 'Picture'), ic.el), h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { if (!title.value.trim()) return title.focus(); const old = new Map((l?.items || []).map(i => [i.t, i])), take = (t) => { const i = old.get(t); old.delete(t); return i || { t }; }; ctx.update(s => LI.saveList(s, { id: l?.id, title: title.value, icon: ic.value(), items: area.value.split('\n').map(t => t.trim()).filter(Boolean).map(take) })); box.close(); ctx.render(); } }, 'Save'),
     l ? h('button', { class: 'btn danger', onClick: () => { const before = S(); ctx.update(s => LI.removeList(s, l.id)); box.close(); ctx.render(); toast(`${l.title} removed`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }, 'Remove') : null)]); box.box.classList.add('mm-sheet', 'ch-sheet');
 }
 
@@ -50,18 +50,18 @@ export function comingCard() {
 }
 
 // ───────────────────────── the washing machine
-const timer = (s = S()) => { const t = s.settings?.house?.machine; return t && Number.isFinite(t.end) && Date.now() - t.end < 12 * 36e5 ? t : null; };
-const setTimer = (s, t) => ({ ...s, settings: { ...(s.settings || {}), house: { ...(s.settings?.house || {}), machine: t } } });
-export const isWash = (c) => /laundry|wash|dryer/i.test(c?.title || '');
+const timer = (s = S()) => { const t = s.settings?.machine; return t && Number.isFinite(t.end) && Date.now() - t.end < 12 * 36e5 ? t : null; };
+const setTimer = (s, t) => ({ ...s, settings: { ...(s.settings || {}), machine: t } });
+export const isWash = (c) => /laundry|dryer|washing machine|wash (the |my )?(clothes|scrubs|sheets|towels)/i.test(c?.title || '');
 /** How long does it run? At the end your phone's calendar rings (when you are signed in), and Today says so either way. */
 export function machineMenu(chore = null) {
   chore ||= C.choreList(S()).find(isWash) || null;
   menuSheet({ icon: 'washer', title: 'The machine is running', sub: 'When does it finish?' }, [30, 45, 60, 90, 120, 150].map(m => ({ icon: 'clock', label: m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' 30' : ''}`, run: async () => {
     const end = new Date(Date.now() + m * 6e4), start = end.getHours() * 60 + end.getMinutes(), old = timer(); ctx.update(s => setTimer(s, { end: +end, chore: chore?.id || '', next: null })); ctx.render(); if (old?.next) await CAL.remove(old.next);
-    const r = await CAL.placeTimer({ title: 'Take the laundry out' }, { key: keyOf(end), start, end: start + 10 }); ctx.update(s => timer(s)?.end === +end ? setTimer(s, { ...timer(s), next: r.next }) : s); ctx.render(); toast(r.how === 'cal' ? `Your phone’s calendar rings at ${fmtTime(end)}` : `Done at ${fmtTime(end)}. It rings only once you are signed in`, 'ok'); } })));
+    const r = await CAL.placeTimer({ title: 'Take the laundry out' }, { key: keyOf(end), start, end: start + 10 }); if (timer()?.end !== +end) { CAL.remove(r.next); return; } ctx.update(s => setTimer(s, { ...timer(s), next: r.next })); ctx.render(); toast(r.how === 'cal' ? `Your phone’s calendar rings at ${fmtTime(end)}` : `Done at ${fmtTime(end)}. It rings only once you are signed in`, 'ok'); } })));
 }
 export function machineCard() {
   const t = timer(); if (!t) return null; const left = Math.round((t.end - Date.now()) / 6e4), c = S().chores?.[t.chore];
-  const stop = (done) => { const before = S(); ctx.update(s => { const o = setTimer(s, null); return done && c ? C.markDone(o, c.id, keyOf(new Date()), C.shared(c) ? 'me' : null) : o; }); ctx.render(); if (left > 0 && t.next) CAL.remove(t.next); toast(done ? 'Laundry is out' : 'Clock stopped', done ? 'ok' : '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); if (done) ctx.cheer?.(); };
+  const stop = (done) => { const before = S(); ctx.update(s => { const o = setTimer(s, null); return done && c ? C.markDone(o, c.id, keyOf(new Date()), C.shared(c) ? 'me' : null) : o; }); ctx.render(); if (left > 0 && t.next) CAL.remove(t.next); if (done && c?.next) CAL.remove(c.next); toast(done ? 'Laundry is out' : 'Clock stopped', done ? 'ok' : '', { action: { label: 'Undo', run: async () => { ctx.undoTo(before); if (done && c?.next) ctx.update(s => C.updateChore(s, c.id, { next: null })); ctx.render(); if (left > 0 && t.next && Date.now() < t.end) { const e = new Date(t.end), m = e.getHours() * 60 + e.getMinutes(), r = await CAL.placeTimer({ title: 'Take the laundry out' }, { key: keyOf(e), start: m, end: m + 10 }); if (timer()?.end === t.end) ctx.update(s => setTimer(s, { ...timer(s), next: r.next })); else CAL.remove(r.next); } } } }); if (done) ctx.cheer?.(); };
   return h('div', { class: `card ma-card${left <= 0 ? ' done' : ''}` }, h('div', { class: 'row' }, pic('washer', 40, { cls: left > 0 ? 'ma-turn' : '' }), h('div', { class: 'grow' }, h('b', {}, left > 0 ? `${left} min left` : 'The laundry is ready'), h('div', { class: 'small muted' }, left > 0 ? `Laundry, until ${fmtTime(new Date(t.end))}` : `since ${fmtTime(new Date(t.end))}`)), left > 0 ? h('button', { class: 'btn sm ghost', onClick: () => stop(false) }, 'Stop') : null, h('button', { class: 'btn primary ch-tick', 'aria-label': 'Taken out', onClick: () => stop(true) }, '✓')));
 }
