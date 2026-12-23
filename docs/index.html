@@ -9,6 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="release" content="34d08f1dbd">
 <title>Broom</title>
 <meta name="description" content="Broom: home and daily life around your shifts. Chores fitted around 12-hour days and nights and shared with flatmates, household supplies and bills. Food lives in Zest, the car in Autolime.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -45,7 +46,14 @@
   <button data-view="home"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5.5h4V20"/></svg>Home</button>
   <button data-view="life"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bills</button>
   <button data-view="more" class="rail-only" title="Settings (,)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
+  <button id="btnAdd" class="tab-add" type="button" aria-haspopup="dialog" title="Add (a)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button>
 </nav>
+<script>/* a file missing, or from another release (just after an update): try again by itself instead of an empty screen. Nothing you saved is touched. */
+(function(){var K='calamansi.boot',up=0,on=0,n=0;try{n=+sessionStorage.getItem(K)||0}catch(e){}
+window.broomUp=function(){up=1;try{sessionStorage.removeItem(K)}catch(e){}var m=document.getElementById('bootMsg');if(m)m.remove()};
+function say(t,b){var m=document.getElementById('bootMsg')||document.createElement('div');m.id='bootMsg';m.setAttribute('role','status');m.textContent=t;if(b){var x=document.createElement('button');x.className='btn primary';x.textContent='Try again';x.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()};m.append(document.createElement('br'),x)}(document.getElementById('main')||document.body).prepend(m)}
+function fresh(){return !navigator.onLine||!window.caches?Promise.resolve():Promise.all([caches.keys().then(function(l){return Promise.all(l.filter(function(k){return/^calamansi-(?!fonts)/.test(k)}).map(function(k){return caches.delete(k)}))}),navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(l){return Promise.all(l.map(function(r){return r.unregister()}))}):0]).catch(function(){})}
+addEventListener('error',function(e){if(up||on||!((e.target&&e.target.tagName==='SCRIPT')||e.message))return;on=1;setTimeout(function(){if(up)return;if(n>=6)return say('Broom could not start. Everything you saved is still on this device.',1);say(navigator.onLine?'Updating Broom…':'Waiting for the internet…');try{sessionStorage.setItem(K,n+1)}catch(x){return}setTimeout(function(){if(up)return;(n>0?fresh():Promise.resolve()).then(function(){location.reload()})},1200+n*2500)},300)},true)})()</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

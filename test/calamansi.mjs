@@ -112,7 +112,7 @@ check(C.tally(fl, k(1))[pa.id] === 1 && C.tally(fl, k(1)).me === 2, 'who did wha
 const fm = C.moveDone(fl, 'bins', k(16), k(15)); check(fm.chores.bins.doneBy.filter(x => x[0] === k(15)).length === 2, '“It was yesterday” moves who-did-it too');
 const notMine = C.addChore(fl, { ...fl.chores.bins, lastDone: k(10) }, NOW);
 check(!C.dueSoon(notMine, NOW).some(x => x.c.id === 'bins') && C.dueSoon(notMine, NOW, 1, { all: true }).some(x => x.c.id === 'bins'), 'Today and Citrus skip a flatmate’s turn');
-check(/Take the bins out — Flatmate A \(overdue\)/.test(HO.rotaText(notMine, NOW)), `the WhatsApp text: ${HO.rotaText(notMine, NOW).split('\n')[1]}`);
+check(/Take the bins out: Flatmate A \(overdue\)/.test(HO.rotaText(notMine, NOW)), `the WhatsApp text: ${HO.rotaText(notMine, NOW).split('\n')[1]}`);
 const gone = HO.removePerson(fl, pa.id); check(HO.people(gone).length === 1 && !gone.chores.bins.turns.includes(pa.id) && gone.chores.bins.doneBy.some(x => x[1] === pa.id), 'moving out: off the list and every rota, history kept');
 const mf = mergeStates(sanitize(JSON.parse(JSON.stringify({ ...fl, updatedAt: 1 }))), sanitize(JSON.parse(JSON.stringify(fl))));
 check(mf.chores.bins.turns.length === 3 && mf.chores.bins.doneBy.length === 3 && mf.settings.house.people.length === 2, 'turns, who-did-it and the flatmates survive a merge');

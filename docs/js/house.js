@@ -27,7 +27,7 @@ export const renamePerson = (s, id, name) => { const n = txt(name, 24); return n
 /** Someone moves out: off the list and out of every chore's turns (what they did stays in the history). */
 export const removePerson = (s, id) => C.dropPerson(setPeople(s, people(s).filter(p => p.id !== id)), id);
 export function nameOf(s, id) { if (id === ME) return 'You'; return people(s).find(p => p.id === id)?.name || 'Someone'; }
-/** "Your turn" / "Faisal's turn". */
+/** "Your turn" / "Bo's turn". */
 export const turnText = (s, c) => { const w = C.whoseTurn(c); return w === ME ? 'Your turn' : `${nameOf(s, w)}'s turn`; };
 
 /** This week's flat chores as a message for the flat's WhatsApp group (no times, no notes). */
@@ -36,19 +36,19 @@ export function rotaText(s, now = new Date(), days = 7) {
   const rows = C.choreList(s, now).filter(c => C.shared(c)).map(c => ({ c, due: C.dueDate(c, now) })).filter(x => keyOf(x.due) <= end);
   if (!rows.length) return '';
   const day = (d) => { const late = Math.round((startOfDay(now) - d) / 864e5); return late > 0 ? 'overdue' : late === 0 ? 'today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' }); };
-  return ['🏠 Flat chores this week', ...rows.map(({ c, due }) => `${c.icon} ${c.title} — ${C.myTurn(c) ? 'me' : nameOf(s, C.whoseTurn(c))} (${day(due)})`)].join('\n');
+  return ['Flat chores this week', ...rows.map(({ c, due }) => `• ${c.title}: ${C.myTurn(c) ? 'me' : nameOf(s, C.whoseTurn(c))} (${day(due)})`)].join('\n');
 }
 
 // ───────────────────────── supplies
 export const LEVELS = [['ok', 'Got it'], ['low', 'Running low'], ['out', 'Out']];
 export const PRESETS = [
-  ['Dish soap', '🧴'], ['Laundry detergent', '🫧'], ['Bin bags', '🗑️'], ['Toilet paper', '🧻'], ['Tissues', '🤧'], ['Hand soap', '🧼'],
-  ['Shampoo', '🧴'], ['Toothpaste', '🪥'], ['Drinking water', '💧'], ['Gas cylinder', '🔥'], ['Cleaning spray', '🧽'], ['Sponges', '🧽'],
-  ['Kitchen roll', '🧻'], ['Air freshener', '🌸'], ['Batteries', '🔋'], ['Fabric softener', '🫧'],
+  ['Dish soap', 'bottle'], ['Laundry detergent', 'bubbles'], ['Bin bags', 'bin'], ['Toilet paper', 'paper'], ['Tissues', 'tissue'], ['Hand soap', 'bottle'],
+  ['Shampoo', 'shower'], ['Toothpaste', 'tooth'], ['Drinking water', 'drop'], ['Gas cylinder', 'gasbottle'], ['Cleaning spray', 'bottle'], ['Sponges', 'sponge'],
+  ['Kitchen roll', 'paper'], ['Air freshener', 'flower'], ['Batteries', 'battery'], ['Fabric softener', 'bubbles'],
 ];
 export function cleanSupply(x) {
   const level = LEVELS.some(l => l[0] === x.level) ? x.level : 'ok';
-  return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 8) || '🧴', level,
+  return { id: x.id || 'h' + uid(), name: txt(x.name, 40), icon: txt(x.icon, 16) || 'bottle', level,
     bought: Array.isArray(x.bought) ? [...new Set(x.bought.filter(isKey))].sort().slice(-12) : [], shared: !!x.shared,
     lowAt: level !== 'ok' && isKey(x.lowAt) ? x.lowAt : '', at: Date.now() };   // lowAt: the day it was marked low/out (a buy on or after it stocks it)
 }
