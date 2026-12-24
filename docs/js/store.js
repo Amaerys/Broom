@@ -129,10 +129,19 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch {} };
 let state;                                  // loaded at the end of this module, once every helper below exists
 const listeners = new Set();
 
+let lastRaw = null;   // the text this window last read or wrote
+/** The same content gives the same text, whatever order it was put together in. (outbox and google are each window's own.) */
+const sorted = ({ outbox, google, ...x }) => JSON.stringify(x, (k, v) => (isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((n) => [n, v[n]])) : v));
+/** The app and a browser tab open together: what the other window saved since is taken in, so neither writes over the other (24/12/2026). */
+function takeOther() {
+  const raw = lsGet(KEY); if (!raw || raw === lastRaw) return false;
+  lastRaw = raw; const p = parseState(raw); if (!p) return false;
+  const prev = state; state = complete(mergeStates(state, sanitize(p))); mark(prev, state, true); return true;
+}
 function parseState(raw) { try { const s = JSON.parse(raw); return isObj(s) ? s : null; } catch { return null; } }
 
 function load() {
-  const raw = lsGet(KEY);
+  const raw = lastRaw = lsGet(KEY);
   if (!raw) return complete({});
   const report = { fixed: 0, notes: [] };
   const parsed = parseState(raw);
@@ -198,7 +207,7 @@ function persist() {
   persistence.bytes = raw.length * 2;
   let saved = false;
   for (let attempt = 0; attempt < 3 && !saved; attempt++) {
-    try { localStorage.setItem(KEY, raw); saved = true; }
+    try { localStorage.setItem(KEY, raw); saved = true; lastRaw = raw; }
     catch (e) {
       persistence.lastError = e?.name === 'QuotaExceededError' || /quota/i.test(e?.message || '') ? 'This device\'s storage is full' : (e?.message || 'save failed');
       if (attempt === 0) lsDel('calamansi.events'); else if (attempt === 1) lsDel(BAK); else console.warn('persist failed', e);
@@ -269,6 +278,7 @@ export function needsMerge() { return mergePending; }
 export function merged() { mergePending = false; }
 
 export function update(mutator, { silent = false, remote = true, background = false } = {}) {
+  takeOther();
   const prev = state;
   const next = typeof mutator === 'function' ? (mutator(state) || state) : { ...state, ...mutator };
   if (remote && next !== prev) clockChanges(prev, next);
@@ -422,6 +432,7 @@ function alerts() {
   import('./store-alerts.js').then(m => m.showStoreAlerts({ recovery: () => recovery, persistence, corruptCopy, dismissRecovery, exportJSON })).catch(() => {});
 }
 state = load();
+globalThis.addEventListener?.('storage', (e) => { if (e.key !== KEY || !takeOther()) return; if (sorted(state) !== sorted(parseState(lastRaw))) persist(); for (const fn of listeners) fn(state); });
 if (recovery) mergePending = true;
 if (recovery?.kept) persist();                 // write the repaired copy (the damaged one is kept under its own key)
 if (recovery) { if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', alerts, { once: true }); else setTimeout(alerts, 0); } }

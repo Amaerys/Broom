@@ -29,8 +29,9 @@ import * as LI from './lists.js';
 import * as LS from './lists-ui.js';
 import { initOnebox, linkSheet } from './onebox-ui.js';
 import * as CO from './costs.js';
-import { takeSheet, initTake } from './take-ui.js';
+import { takeSheet, initTake, inboxPart } from './take-ui.js';
 import { isAdd } from './take.js';
+import * as IB from './inbox.js';
 import { initMenu, menuSheet } from './menu.js';
 import { foldable } from './fold.js';
 import { closeHints, hint } from './hint.js';
@@ -38,9 +39,10 @@ import { pic, plain } from './art.js';
 import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { startLogoPlay } from './logoplay.js';
+import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.3.2';
+export const VERSION = '3.4.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -88,7 +90,7 @@ async function boot() {
   const sub = { S, update: (fn) => { for (const t of document.querySelectorAll('.toast.act')) if (Date.now() - (+t.dataset.at || 0) > 400) t.remove(); return store.update(fn); },   // an Undo from before the next thing you do would take that back too
      revert: store.revert, sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), busyOf, cheer, undoTo,
     planBlocks, summary: () => HUB.buildStatus(S(), new Date()).summary, hasShifts: () => R.has(), other: (app) => rt.hub[app] || null, signedIn: () => G.isSignedIn() || G.wasSignedIn(), foldable, nextOff: TU.nextOff, takePhoto, photoUrl, binPhoto, openOther, editOther: (coll, x) => coll === 'chores' ? HU.editSheet(x) : HU.supplySheet(x) };
-  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); MO.initMoney(sub); initOnebox(sub); LS.initLists(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
+  HU.initHome(sub); LU.initLife(sub); TU.initToday(sub); initMenu(sub); FU.initFlat(sub); RU.initRescue(sub); MU.initMemory(sub); initTake(sub); IB.initInbox({ S, update: (fn) => store.update(fn), render: () => render(), file: () => rt.hub.picks, undo: (before) => undoTo(before), ...inboxPart }); MO.initMoney(sub); initOnebox(sub); LS.initLists(sub); FU.setBroken(MU.broken); FU.setRoomExtra(MU.roomExtra);
   store.subscribe(() => { applyTiming(); render(); publishSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   loadCachedEvents(); R.load(); loadHubCache();
@@ -224,6 +226,7 @@ function render() {
   applyTabs(CZ.custom(S())); closeHints();
   const fn = { today: TU.renderToday, home: HU.renderHome, life: LU.renderLife, more: renderMore }[rt.view] || TU.renderToday;
   const el = $(`#view-${rt.view}`); if (!el) return;
+  const typing = holdTyping(el);   // a redraw while you type leaves the box as it is
   const y = window.scrollY, focus = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('.dir-search') ? { v: true } : null;
   let body;
   try { body = fn(); } catch (e) { console.error(e); body = crashCard(e); }   // one broken screen never blanks the app
@@ -233,6 +236,7 @@ function render() {
   if (focus) { const i = el.querySelector('.kt-search'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'), d = new Date(); if (pt) pt.textContent = rt.view === 'today' ? '' : `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;   // Today says the date in its own heading
+  typing(); giveBack(el);
 }
 /** Every card with data-fold gets its corner: the name is its title, data-note is what a closed one still says, data-shut one that starts closed. */
 function foldCard(c) { if (c.classList.contains('can-fold')) return; const t = c.querySelector('.title'), name = c.dataset.name || (t ? [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(' ').trim() : '') || 'Card'; foldable(c, c.dataset.fold, name, { note: c.dataset.note || '', shut: c.dataset.shut === '1' }); }
@@ -368,11 +372,12 @@ async function refreshAll(manual, { full = false } = {}) {
 const TAG_WATCH = { calamansi: 'me', mandarin: 'mandarin', citrus: 'citrus', zest: 'zest', autolime: 'autolime' };   // drive-layout.md tag → watch key
 /** Turn a page of Drive changes into the smallest sync that covers them. null = can't tell, do a full pass. */
 function classifyChanges(changes, w) {
-  const plan = { state: false, hub: false };
+  const plan = { state: false, hub: false }; if (w.claude === undefined) plan.hub = true;   // folders remembered by an older version: look until the next full pass
   const roots = new Set([w.hub, w.me].filter(Boolean));
   for (const c of changes) {
     if (roots.has(c.id) && (c.removed || c.trashed || !(c.parents || []).length)) { G.forgetFolders(); return null; }   // one of our folders vanished: rebuild
     const par = c.parents || [];
+    if (w.claude && par.includes(w.claude) && c.name === 'picks-broom.json') plan.hub = true;
     if (par.includes(w.me) && c.name === 'state.json' && (c.props?.rev || '') !== G.seenStateRev()) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
     if (w.citrus && par.includes(w.citrus) && (c.name === 'plan.json' || c.name === 'outbox.json')) plan.hub = true;
@@ -401,6 +406,7 @@ async function syncHub({ full = false } = {}) {
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
   if (pl?.data && typeof pl.data === 'object' && !Array.isArray(pl.data)) rt.hub.plan = { days: pl.data.days && typeof pl.data.days === 'object' ? Object.fromEntries(Object.entries(pl.data.days).filter(([k]) => k >= keyOf(addDays(new Date(), -1))).slice(0, 21)) : {}, at: pl.modifiedTime || '' };
+  { const f = await IB.read(G, root, 'picks-broom.json', rt.hub.picks); rt.hub.picks = f; if (f && !IB.waits()) rt.hub.picks = null; }   // things Claude picked for here: one line on Today, kept on this device only while it waits
   rt.hub.at = Date.now();
   if (!S().migrated) {
     const citrus = await G.readOtherFile(root, 'citrus', 'state.json').catch(() => null);
@@ -528,7 +534,7 @@ function sheet(content) {
   const title = box.querySelector('h2'); if (title) { title.id ||= 'sh-' + uid(); box.setAttribute('aria-labelledby', title.id); } else box.setAttribute('aria-label', 'Details');
   // remember typed edits, so Escape asks before throwing them away
   box.addEventListener('input', (e) => { if (e.target.matches?.('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]):not([type=file]):not([data-nodirty])')) bg.dataset.dirty = '1'; });
-  bg.append(box); document.body.append(bg); sheetOpeners.set(bg, opener);
+  bg.append(box); document.body.append(bg); sheetOpeners.set(bg, opener); giveBack(box);
   const close = () => bg.remove();
   queueMicrotask(() => { if (!bg.isConnected || box.contains(document.activeElement)) return; const f = box.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([data-nofocus]), textarea:not([data-nofocus]), select:not([data-nofocus])'); (f && !matchMedia('(hover: none)').matches ? f : box).focus({ preventScroll: true }); });
   return { close, box };
@@ -745,7 +751,7 @@ function renderMore() {
   out.push(h('div', { class: 'card', 'data-fold': 'set.backup' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onClick: downloadBackup }, 'Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } if (isAdd(j)) return takeSheet(j); restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, 'Restore or import')); })(),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } if (isAdd(j)) return takeSheet(j); restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Broom backup, or a Citrus backup to bring your chores over', onClick: () => inp.click() }, 'Restore or import')); })(), IB.inboxButton(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, 'Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, 'Bring chores over from Citrus') : null,
       oldCopyButton(),
@@ -785,5 +791,7 @@ function toggleRow(label, on, cb) {
 }
 
 window.__calamansi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB };   // for the console and the tests
-startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
+
+  keepTyping('calamansi', (t) => toast(t, 'ok'));
+  startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
 boot();

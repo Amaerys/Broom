@@ -26,7 +26,7 @@ console.log('back from the shop');
 }
 
 console.log('a restore keeps everything');
-{ const { checkBackup } = await import('../docs/js/backup-check.js'), { RECORD_MAPS } = await import('../docs/js/store.js'), full = Object.fromEntries(Object.keys(RECORD_MAPS).map(k => [k, { a1: { id: 'a1', name: 'x', title: 'x', at: 1 } }])), r = checkBackup({ app: 'calamansi', ...full });
+{ const { checkBackup } = await import('../docs/js/backup-check.js'), { RECORD_MAPS } = await import('../docs/js/store.js'), full = Object.fromEntries(Object.keys(RECORD_MAPS).map(k => [k, { a1: { id: 'a1', name: 'x', title: 'x', of: 'thing:a1', at: 1 } }])), r = checkBackup({ app: 'calamansi', ...full });
   const lost = Object.keys(RECORD_MAPS).filter(k => !r.state?.[k]?.a1); check(!lost.length, `every collection survives a restore ${lost.join(', ')}`); }
 
 console.log('the keyboard');

@@ -21,7 +21,7 @@ const weekStart = (now) => keyOf(addDays(startOfDay(now), -now.getDay()));
 /** The chore line Citrus shows: "Laundry · 2 days overdue". */
 function choreLine(c, now) {
   const late = C.daysLate(c, now), planned = c.next && c.next.date >= keyOf(now);
-  return { title: c.title, icon: 'chore', late: c.lastDone ? Math.max(0, late) : 0, status: planned ? `planned ${c.next.date === keyOf(now) ? 'today' : c.next.date} ${hm(c.next.start)}` : !c.lastDone ? 'due now' : late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'due today' : `due in ${plural(-late, 'day')}`, ...(planned ? { planned: { date: c.next.date, start: hm(c.next.start) } } : {}) };
+  return { title: c.title, icon: 'chore', late: c.lastDone && !C.stale(c, now) ? Math.max(0, late) : 0, status: C.stale(c, now) && !planned ? 'due now, not done for a long time' : planned ? `planned ${c.next.date === keyOf(now) ? 'today' : c.next.date} ${hm(c.next.start)}` : !c.lastDone ? 'due now' : late > 0 ? `${plural(late, 'day')} overdue` : late === 0 ? 'due today' : `due in ${plural(-late, 'day')}`, ...(planned ? { planned: { date: c.next.date, start: hm(c.next.start) } } : {}) };
 }
 
 /** The due dates Citrus puts on your phone's calendar: every bill and renewal up to 400 days ahead, the next three times for a
@@ -43,7 +43,7 @@ export function buildStatus(s, now = new Date()) {
   const c = CZ.custom(s); D.setTiming(c.day);
   const t = keyOf(now);
   const due = C.dueSoon(s, now), late = due.filter(x => x.c.lastDone && x.late > 0 && !C.stale(x.c, now)), dueToday = due.filter(x => x.late >= 0 || !x.c.lastDone);
-  const bills = L.billsDue(s, now), need = HO.neededByMe(s);
+  const bills = L.billsDue(s, now).filter(b => !(b.autopay && b.every && b.every < 6)), need = HO.neededByMe(s);
   const bits = [];
   if (dueToday.length) bits.push(`${plural(dueToday.length, 'chore')} due`);
   if (need.length) bits.push(`${plural(need.length, 'thing')} to buy for the flat`);

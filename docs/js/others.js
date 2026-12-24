@@ -20,11 +20,13 @@ export const autolimeLink = (what = 'dash') => `${AUTOLIME_URL}?from=calamansi&d
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v, n = 120) => typeof v === 'string' ? v.slice(0, n) : '';
+/** The day a status was written, here: its "today" and "in 3 days" only count on that day. */
+const localDay = (v) => { const d = new Date(v || NaN); return Number.isNaN(+d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** A cleaned copy of another app's status.json: only what the cards show, every field checked (it is outside input). */
 export function cleanStatus(j, app) {
   if (!isObj(j) || j.app !== app) return null;
   const ex = isObj(j.extra) ? j.extra : {};
-  const out = { app, summary: str(j.summary, 140), updatedAt: str(j.updatedAt, 40), next: isObj(j.next) ? { title: str(j.next.title, 80) } : null,
+  const out = { app, summary: str(j.summary, 140), updatedAt: str(j.updatedAt, 40), day: str(j.today?.date, 10) || localDay(j.updatedAt), next: isObj(j.next) ? { title: str(j.next.title, 80) } : null,
     pending: Array.isArray(j.pending) ? j.pending.filter(x => typeof x === 'string').slice(0, 4).map(x => x.slice(0, 100)) : [] };
   if (app === 'zest') {
     const meals = isObj(ex.meals) ? ex.meals : {}, sh = isObj(ex.shopping) ? ex.shopping : {}, nu = isObj(ex.nutrition?.today) ? ex.nutrition.today : {};

@@ -27,7 +27,9 @@ export function clean(j) {
     if (!isObj(d) || !DAY.test(d.date || '')) continue;
     const kind = ['work', 'off', 'leave', 'other', 'unknown'].includes(d.kind) ? d.kind : 'unknown';
     const x = { date: d.date, kind, code: str(d.code, 12) };
-    if (kind === 'work') { Object.assign(x, { type: str(d.type, 4), site: str(d.site, 60), label: str(d.label, 60) }); const a = mins(d.start), b = mins(d.end); if (a != null && b != null && a !== b) { x.start = a; x.end = b <= a ? b + 1440 : b; } }
+    if (kind === 'work') { Object.assign(x, { type: str(d.type, 4), site: str(d.site, 60), label: str(d.label, 60) }); const a = mins(d.start), b = mins(d.end); if (a != null && b != null && a !== b) { x.start = a; x.end = b <= a ? b + 1440 : b; }
+      // overtime beside a rota shift (Opus sends it with the day): you are busy from the first start to the last end (as in Sudachi)
+      if (isObj(d.overtime)) { const oa = mins(d.overtime.start), ob = mins(d.overtime.end); if (oa != null && ob != null && oa !== ob) { const oe = ob <= oa ? ob + 1440 : ob; x.start = x.start == null ? oa : Math.min(x.start, oa); x.end = x.end == null ? oe : Math.max(x.end, oe); } } }
     if (kind === 'leave') x.label = str(d.label, 40);
     days[d.date] = x;
   }

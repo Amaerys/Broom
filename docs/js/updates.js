@@ -14,11 +14,11 @@ function ready() {
 }
 /** used: a link or a share opened this page and what it brought is on the screen, so a waiting release asks instead of restarting. */
 export async function startUpdates({ used = false } = {}) {
-  const sw = navigator.serviceWorker; if (!sw) return; touched ||= used; const had = !!sw.controller; let last = Date.now();
+  const sw = navigator.serviceWorker; if (!sw?.addEventListener) return; touched ||= used; const had = !!sw.controller; let last = Date.now();
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { once: true, capture: true, passive: true });
   // the new release may also be let in by the page that was just left (it says so while it goes away): then this one is the old one, and follows
   sw.addEventListener('controllerchange', () => { if (!had) return; if (going || (!touched && !busy())) return location.reload(); told = true; toast('A new version of Broom is ready', '', { ms: 15000, action: { label: 'Refresh', run: () => location.reload() } }); });
-  try { reg = await sw.register('sw.js'); } catch { return; }
+  try { reg = await sw.register('sw.js'); } catch { return; } if (!reg) return;
   reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') ready(); }); }); ready();
   reg.update().catch(() => {});   // ask at every start: a browser puts its own look off for minutes when the app is opened often
   document.addEventListener('visibilitychange', () => {

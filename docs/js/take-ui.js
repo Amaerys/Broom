@@ -2,6 +2,7 @@
 import { h, toast } from './util.js';
 import { pic } from './art.js';
 import * as TK from './take.js';
+import * as IB from './inbox.js';
 
 let ctx = null;
 export function initTake(c) { ctx = c; }
@@ -13,3 +14,8 @@ export function takeSheet(json) {
   const here = rest.filter(i => i.at === 'here').length, box = ctx.sheet([h('h2', {}, r.title), h('div', { class: 'small muted' }, `Press one to leave it out.${here ? ` ${here} ${here === 1 ? 'is' : 'are'} already in Broom and ${here === 1 ? 'stays' : 'stay'} as you have ${here === 1 ? 'it' : 'them'}.` : ''}`), list, h('div', { class: 'row wrap sh-foot' }, go, h('button', { class: 'btn', onClick: () => box.close() }, 'Not now'))]);
   draw(); box.box.classList.add('mm-sheet');
 }
+/** Picks from Claude (inbox.js). Lines that carry a question go in too and wait under Things, To check. */
+export const inboxPart = {
+  look(f, s, mark) { const r = TK.readAdd(f, s); return r.ok ? { title: r.title, ready: r.items.filter(i => IB.isNew(mark, i.x.id, i.at)).map(i => ({ ...i, id: i.x.id })), ask: [], names: 0 } : null; },
+  put: (s, ready) => TK.applyAdd(s, ready), see: (f) => takeSheet(f),
+};

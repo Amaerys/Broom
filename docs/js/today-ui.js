@@ -16,6 +16,7 @@ import { rescueCard } from './rescue-ui.js';
 import * as MU from './memory-ui.js';
 import * as MM from './memory.js';
 import { oneboxCard } from './onebox-ui.js';
+import { inboxCard } from './inbox.js';
 import { machineCard, runningLists } from './lists-ui.js';
 
 let ctx = null;
@@ -85,12 +86,12 @@ function billsCard() {
 function foodCard() {
   const z = ctx.other('zest');
   if (!z) return null;
-  const lines = [];
-  if (z.meals.length) lines.push(z.meals.map(m => `${m.done ? '✓ ' : ''}${plain(m.label)}: ${plain(m.title)}`).join(' · '));
+  const lines = [], fresh = !z.day || z.day === keyOf(new Date());   // yesterday's meals and protein are not today's
+  if (!fresh) lines.push('Open Zest for today’s meals'); else if (z.meals.length) lines.push(z.meals.map(m => `${m.done ? '✓ ' : ''}${plain(m.label)}: ${plain(m.title)}`).join(' · '));
   else if (z.summary) lines.push(plain(z.summary));
   if (z.shopping.open) lines.push(`Shopping list: ${z.shopping.items.length ? `${z.shopping.items.slice(0, 4).map(plain).join(', ')}${z.shopping.open > 4 ? ` and ${z.shopping.open - 4} more` : ''}` : z.shopping.open}`);
   if (z.fridge.length) lines.push(`Use soon: ${z.fridge.map(f => plain(f.name)).join(', ')}`);
-  if (z.protein.goal) lines.push(`Protein ${z.protein.today} / ${z.protein.goal} g`);
+  if (fresh && z.protein.goal) lines.push(`Protein ${z.protein.today} / ${z.protein.goal} g`);
   return h('a', { class: 'card td-app td-zest', href: OT.zestLink('today') }, h('div', { class: 'row' }, pic('plate', 34), h('div', { class: 'title grow' }, 'Food'), h('span', { class: 'tiny dim' }, 'Zest →')),
     lines.map(l => h('div', { class: 'small td-line' }, l)));
 }
@@ -99,9 +100,10 @@ function carCard() {
   const a = ctx.other('autolime');
   if (!a) return null;
   const now = new Date(), days = (k) => Math.round((fromKey(k) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  const lines = [plain(a.summary || a.next?.title) || 'All good'];
+  const fresh = !a.day || a.day === keyOf(now), lines = fresh ? [plain(a.summary || a.next?.title) || 'All good'] : [];   // an old "service in 3 days" would argue with the date below
   if (a.plan && days(a.plan.date) >= 0) lines.push(`Service ${fmtDate(fromKey(a.plan.date))} (in ${plural(days(a.plan.date), 'day')})${a.plan.items ? ` · ${plural(a.plan.items, 'item')}` : ''}`);
   if (a.trip && days(a.trip.date) >= 0) lines.push(`${plain(a.trip.name) || 'Road trip'} from ${fmtDate(fromKey(a.trip.date))}`);
+  if (!lines.length) lines.push('Open Vehicular for the latest');
   return h('a', { class: 'card td-app td-autolime', href: OT.autolimeLink('dash') }, h('div', { class: 'row' }, pic('car', 34), h('div', { class: 'title grow' }, plain(a.car.name)), h('span', { class: 'tiny dim' }, 'Vehicular →')),
     lines.map(l => h('div', { class: 'small td-line' }, l)));
 }
@@ -128,5 +130,5 @@ export function renderToday() {
   const calm = !fresh && !back && !HU.todayCard() && !HO.neededByMe(S()).length && !L.billsDue(S(), now).length && !MM.needs(S(), now).length;
   const next = calm ? C.choreList(S(), now).filter(x => x.next && x.next.date >= keyOf(now))[0] : null;
   cards.splice(danger ? 1 : 0, 0, ...[machineCard(), oneboxCard(), runningLists()].filter(Boolean));
-  return [head, ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
+  return [head, inboxCard(), ...(fresh ? start : [back]), arrange(cards), calm ? HU.sweptFloor('All swept', next ? `Next: ${next.title}, ${dayName(fromKey(next.next.date), now)}.` : 'No chores due, nothing to buy, no bills waiting.') : null, elsewhere()];
 }

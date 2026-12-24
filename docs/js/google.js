@@ -411,7 +411,8 @@ const backupsDir = async (root, create = true) => { const me = await meDir(root)
 export async function watchedFolders(root) {
   const me = await meDir(root);
   const [mandarin, citrus, zest, autolime, hub] = await Promise.all([appFolder(root, 'mandarin'), appFolder(root, 'citrus'), appFolder(root, 'zest', { create: false }), appFolder(root, 'autolime', { create: false }), ensurePath(P(root).hub, { create: false })]);
-  return { hub: hub || '', me, mandarin: mandarin || '', citrus: citrus || '', zest: zest || '', autolime: autolime || '' };
+  const claude = await appFolder(root, 'claude', { create: false }).catch(() => null);   // the Claude inbox: only looked up
+  return { hub: hub || '', claude: claude || '', me, mandarin: mandarin || '', citrus: citrus || '', zest: zest || '', autolime: autolime || '' };
 }
 /** Forget the cached folder of an app (its tag now points elsewhere): the next read looks it up again. */
 export function forgetApp(app) { delete ids[`tag:${app}`]; persistIds(); }
@@ -456,7 +457,8 @@ export async function remoteStateMoved() {
 }
 export async function saveRemoteState(root, state, { force = false } = {}) {
   const dir = await meDir(root);
-  if (!force && await remoteStateMoved()) { const e = new GoogleError('Another device saved first.', { status: 409 }); e.conflict = true; throw e; }
+  // never read on this device, but there is one on Drive: read and merge it first, never write over it
+  if (!force && (seenState?.id ? await remoteStateMoved() : !!(await findFile(dir, 'state.json')).file)) { const e = new GoogleError('Another device saved first.', { status: 409 }); e.conflict = true; throw e; }
   const rev = `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 7)}`;
   const r = await putJson(dir, 'state.json', state, { props: { rev }, fileId: seenState?.id || null, always: force });
   if (!r.skipped) seenState = { id: r.id, rev, modifiedTime: r.modifiedTime };

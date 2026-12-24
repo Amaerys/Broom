@@ -194,7 +194,8 @@ function choresView() {
   const now = new Date(), list = C.choreList(S(), now), have = new Set(list.map(c => c.title.toLowerCase()));
   const late = list.filter(c => c.lastDone && C.daysLate(c, now) > 0 && !C.stale(c, now)).length, plan = list.filter(c => c.next && c.next.date >= keyOf(now)).length;
   const dueNow = list.filter(c => !(c.next && c.next.date >= keyOf(now)) && (!c.lastDone || C.daysLate(c, now) === 0)).length;
-  const sum = list.length ? [late ? `${late} overdue` : '', dueNow ? `${dueNow} due today` : '', plan ? `${plan} planned` : ''].filter(Boolean).join(' · ') || 'all on track' : '';
+  const long = list.filter(c => C.stale(c, now) && !(c.next && c.next.date >= keyOf(now))).length;   // late by more than a whole round: no number of days, but never "all on track"
+  const sum = list.length ? [late ? `${late} overdue` : '', dueNow ? `${dueNow} due today` : '', plan ? `${plan} planned` : '', long ? `${long} not done for a long time` : ''].filter(Boolean).join(' · ') || 'all on track' : '';
   const out = [h('div', { class: 'small ch-lead' }, h('b', { class: 'ch-sum' }, sum || 'Nothing here yet'), hint('About chores', ['Chores are fitted around your shifts: days off first, short ones after work, never right before a night.', 'Swipe a chore right when it is done, left for “not now”. Hold it, or press ⋯, for everything else.']))];
   // one room at a time, if you like: the filter stays as you left it
   const roomsHere = RM.rooms(S()).filter(r => list.some(c => RM.roomIdOf(S(), c) === r.id)), only = recall('home.room', '', v => roomsHere.some(r => r.id === v)), shown = only ? list.filter(c => RM.roomIdOf(S(), c) === only) : list;
