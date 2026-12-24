@@ -12,6 +12,7 @@ import { pic, iconPicker } from './art.js';
 import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
+import { about } from './feedback.js';
 import { recall, keep } from './keep.js';
 import { extraFields } from './extra-ui.js';
 import * as MU from './memory-ui.js';
@@ -170,7 +171,7 @@ export function choreMenu(c, after = null) {
     { icon: 'clock', label: 'It was yesterday', run: () => run(() => { const before = S(); ctx.update(s => C.markDone(s, c.id, yest, sh ? 'me' : null)); toast(`${c.title}: done yesterday`, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }) },
     ...HO.people(S()).filter(p => (c.turns || []).includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} did it`, run: () => run(() => done(c, p.id)) })),
     c.next ? { icon: 'cross', label: 'Take the planned time away', run: async () => { const old = c.next; ctx.update(s => C.updateChore(s, c.id, { next: null })); ctx.render(); const g = await CAL.remove(old); toast(`No time planned${g ? ` · ${sayRemoved(g)}` : ''}`); after?.(); } } : null,
-    { icon: 'pen', label: 'Change it', meta: c.once ? 'once' : `every ${plural(c.every, 'day')}, ${fmtDur(c.mins)}`, run: () => editSheet(c) }]);
+    { icon: 'pen', label: 'Change it', meta: c.once ? 'once' : `every ${plural(c.every, 'day')}, ${fmtDur(c.mins)}`, run: () => editSheet(c) }, about({ kind: 'chore', id: c.id, title: c.title }, 'note')]);
 }
 /** "Not now": tomorrow, your next day off, or in a week. When it was last done stays as it is. */
 export function notNow(c, after = null) {
@@ -258,7 +259,7 @@ const HEAD = {
 export function supplyMenu(x) {
   const folks = HO.people(S()), low = x.level !== 'ok';
   menuSheet({ icon: x.icon, title: x.name, sub: [HO.LEVELS.find(l => l[0] === x.level)[1], C.shared(x) ? HO.turnText(S(), x) : ''].filter(Boolean).join(' · ') }, [{ icon: 'done', label: 'I bought it', run: () => bought(x) }, folks.length ? { icon: 'coins', label: 'Bought, share it', run: () => MO.costSheet(null, { title: x.name, icon: x.icon, supply: x.id, buy: x.id }) } : null, low ? null : { icon: 'cart', label: 'To buy', run: () => { ctx.update(s => HO.setLevel(s, x.id, 'out')); ctx.render(); } }, { icon: 'pen', label: 'Change it', run: () => supplySheet(x) }],
-    folks.filter(p => !C.shared(x) || x.turns.includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} bought it`, run: () => bought(x, p.id) })));
+    [...folks.filter(p => !C.shared(x) || x.turns.includes(p.id)).map(p => ({ icon: 'person', label: `${p.name} bought it`, run: () => bought(x, p.id) })), about({ kind: 'supply', id: x.id, title: x.name }, 'note')]);
 }
 export function bought(x, who = 'me') { const before = S(); ctx.update(s => HO.markBought(s, x.id, keyOf(new Date()), who)); ctx.render();
   const nx = S().supplies[x.id]; toast(`${x.name} stocked${C.shared(nx) ? `. Next: ${HO.turnText(S(), nx).toLowerCase().startsWith('your') ? 'your turn' : HO.turnText(S(), nx)}` : ''}`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); }

@@ -5,6 +5,7 @@
 import * as store from './store.js';
 import { mergeStates } from './store.js';
 import * as G from './google.js';
+import { createFeedback, openFix } from './feedback.js';
 import * as R from './roster.js';
 import * as D from './day.js';
 import * as C from './chores.js';
@@ -43,7 +44,7 @@ import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.4.2';
+export const VERSION = '3.5.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -246,10 +247,11 @@ function addMenu() {
   menuSheet({ title: 'Add' }, [{ icon: 'broom', label: 'Chore', run: () => HU.editSheet(null) }, { icon: 'basket', label: 'Supply', run: () => HU.supplySheet(null) }, { icon: 'receipt', label: 'Bill', run: () => LU.billSheet(null) }, { icon: 'box', label: 'Thing', run: () => MU.pickKind() }, { icon: 'coins', label: 'Shared cost', run: () => MO.costSheet(null) }, { icon: 'people', label: 'Flatmate', run: () => HU.personSheet(null) }],
     [{ icon: 'wrench', label: 'Something’s wrong', run: () => MU.troubleSheet() }, { icon: 'bolt', label: RU.running() ? 'Carry on with the rescue' : 'Start a rescue', run: () => RU.running() ? RU.openRun() : RU.planSheet('quick') }, RM.rooms(S()).length < RM.LIMIT ? { icon: 'door', label: 'Room', run: () => FU.roomEdit(null) } : null, { icon: 'washer', label: 'The machine is running', run: () => LS.machineMenu() }, { icon: 'phone', label: 'Somebody to call', run: () => MU.proEdit(null) }, { icon: 'note', label: 'Note about the flat', run: () => MU.noteEdit(null) }, { icon: 'check', label: 'List to tick off', run: () => LS.editList(null) }]);
 }
+const fb = createFeedback({ key: 'calamansi.feedback', app: 'calamansi', name: 'Broom', version: VERSION, screen: () => VIEW_NAMES[rt.view] || rt.view, signedIn: () => G.isSignedIn(), api: (u, o) => G.gfetch(u, o) });   // "Needs a fix or an idea": to his own Drive, for Claude to read when he asks
 function crashCard(e) {
-  return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
+  return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab or sync. If it stays, send it as a fix, with what you tapped.'),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, String(e?.message || e).slice(0, 160)),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, 'Backup')));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: () => openFix({ kind: 'fault', id: String(e?.message || e), title: 'This screen hit a problem' }) }, 'Send it as a fix'), h('button', { class: 'btn sm', onClick: downloadBackup }, 'Backup')));
 }
 
 // Interfaces (Orange 8.12 pattern): Arcade / Clean / Paper + text size, chosen per device (localStorage, never synced); index.html applies them before first paint.
@@ -762,6 +764,7 @@ function renderMore() {
       oldCopyButton(),
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
     h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Broom ${VERSION} · Home & daily life · your data lives in this browser and your own Google Drive.`)));
+  out.push(fb.row());
   return out;
 }
 /** The kitchen and car records from before 2.0 stay in Calamansi's file as a fallback until you clear them (a Drive copy first, Undo). */

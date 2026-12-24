@@ -5,6 +5,7 @@ import { pic, iconPicker } from './art.js';
 import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
+import { about } from './feedback.js';
 import { recall, keep } from './keep.js';
 import * as M from './memory.js';
 import * as T from './trouble.js';
@@ -62,7 +63,7 @@ export function thingRow(t) {
 }
 function thingMenu(t) {
   menuSheet({ icon: t.icon, title: t.name, sub: subOf(t).text }, [{ icon: 'wrench', label: 'It’s broken', run: () => troubleSheet(t) }, { icon: 'camera', label: 'Photo', run: async () => { await ctx.takePhoto(`thing:${t.id}`, 'thing'); ctx.render(); } }, { icon: 'pen', label: 'Change it', run: () => thingEdit(t) }], [
-    { icon: 'open', label: 'Open it', run: () => thingSheet(t.id) }, { icon: 'bin', label: 'Remove it', run: () => removeWith('things', t, `${t.name} removed`) }]);
+    { icon: 'open', label: 'Open it', run: () => thingSheet(t.id) }, about({ kind: 'thing', id: t.id, title: t.name }, 'note'), { icon: 'bin', label: 'Remove it', run: () => removeWith('things', t, `${t.name} removed`) }]);
 }
 function careRow(t, c, now) {
   const st = M.careState(c, now), el = h('div', { class: 'mm-care' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, h('b', {}, c.title), c.how ? hint(c.title, c.how) : null, h('div', { class: `ch-status ${st.cls === 'ask' ? 'dim' : st.cls}` }, st.cls === 'ask' ? 'No date yet' : st.text, h('span', { class: 'dim' }, ` · every ${every(c.every)}${c.who === 'pro' ? ' · a professional' : c.who === 'home' ? ' · the building' : ''}`))),

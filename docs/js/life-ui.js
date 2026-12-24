@@ -6,6 +6,7 @@ import { pic, iconPicker } from './art.js';
 import { hint } from './hint.js';
 import { onHold, onSwipe } from './hold.js';
 import { menuSheet } from './menu.js';
+import { about } from './feedback.js';
 import { extraFields } from './extra-ui.js';
 import { checkItem } from './memory-ui.js';
 import * as MO from './money-ui.js';
@@ -61,7 +62,7 @@ export function billMenu(b) {
   const now = new Date(), st = L.billState(b, now), n = L.behind(b, now), ren = b.kind === 'renewal';
   menuSheet({ icon: b.icon, title: b.title, sub: [b.amount ? `${b.amount} SAR` : '', st.text].filter(Boolean).join(' · ') }, b.done ? [] : [{ icon: 'done', label: ren ? 'Renewed' : 'Paid', run: () => settle(b) }, n >= 2 && !asks(b) ? { icon: 'done', label: `All ${n} paid`, run: () => settle(b, true) } : null, { icon: 'pen', label: 'Change it', run: () => billSheet(b) }], [
     checkItem('bills', b), (b.amounts || []).length > 1 ? { icon: 'chart', label: 'What it was', meta: b.amounts.slice(-6).reverse().map(a => `${fmtDate(fromKey(a[0])).slice(3, 5)}/${a[0].slice(2, 4)}: ${a[1]}`).join(' · '), run: () => billSheet(b) } : null, b.done ? { icon: 'pen', label: 'Change it', run: () => billSheet(b) } : null, b.note ? { icon: 'note', label: 'Your note', meta: b.note, run: () => billSheet(b) } : null,
-    { icon: 'bin', label: 'Delete it', run: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }]);
+    about({ kind: 'bill', id: b.id, title: b.title }, 'note'), { icon: 'bin', label: 'Delete it', run: () => { const before = S(); ctx.update(s => L.deleteBill(s, b.id)); ctx.render(); toast(`${b.title} deleted`, '', { action: { label: 'Undo', run: () => ctx.undoTo(before) } }); } }]);
 }
 export function billSheet(b) {
   const isNew = !b?.id, now = new Date();

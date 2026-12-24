@@ -16,6 +16,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - Small shared parts: `art.js` (every picture; `pic(icon, size)`), `seventies.js` (the family's drawings, never edit here), `fold.js` (`data-fold="id"` on a card gives it the corner), `hint.js` (the "?"), `hold.js` (hold, right click, swipe), `menu.js` (what a hold opens), `keep.js` (what a screen remembers), `updates.js` (a new release takes over quietly).
 - `chores-cal.js`: one calendar copy per planned chore. `others.js`: links and cards for Zest and Vehicular. `hub.js`: what Citrus reads. `store.js`: state, clean-up, merge. `google.js`: sign-in, Drive, calendar. `migrate.js`: once, from Citrus.
 - `docs/sw.js`: the app starts from the device; a release is fetched whole, checked file by file and only then takes over. `tools/icons.mjs` redraws the PNG icons from `docs/icons/icon.svg`.
+- `docs/js/feedback.js` (24/12/2026, shared by all the apps, the same file everywhere): "Needs a fix or an idea", the last thing in Settings and a row in the hold menus. It keeps a line (and a picture) here and sends it to the owner's own Drive, tag `citrusFeedback`; Claude reads it only when the owner asks. The apps never call Claude. Its key is `calamansi.feedback`.
 
 ## 3. Run, test, release
 - Look at it: `cd docs && python3 -m http.server 8080`, open http://localhost:8080/.
