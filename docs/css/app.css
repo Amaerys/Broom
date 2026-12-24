@@ -40,7 +40,7 @@ h1 { font-size: 26px; } h2 { font-size: 18px; } h3 { font-size: 15px; font-weigh
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* top bar */
-.topbar { position: sticky; top: 0; z-index: 20; padding: calc(10px + var(--sat)) 16px 8px; background: linear-gradient(var(--bg) 75%, transparent); display: flex; align-items: center; gap: 10px; }
+.topbar { position: sticky; top: 0; z-index: 20; padding: calc(10px + var(--sat)) 16px 8px; background: var(--bg); display: flex; align-items: center; gap: 10px; }
 .topbar .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; }
 .topbar .brand .dot { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e8f7a8, #9fd94a 55%, #4f8f1f); box-shadow: 0 0 14px rgba(159, 217, 74, .5); }
 .topbar .sync { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
@@ -51,7 +51,7 @@ h1 { font-size: 26px; } h2 { font-size: 18px; } h3 { font-size: 15px; font-weigh
 @media (max-width: 420px) { #syncText { display: none; } .topbar .brand { font-size: 17px; } .topbar { gap: 6px; } }
 @keyframes pulse { 50% { opacity: .3; } }
 
-main { padding: 0 16px 28px; max-width: 720px; margin: 0 auto; }
+main { padding: 8px 16px 28px; max-width: 720px; margin: 0 auto; }
 section.view { display: none; } section.view.active { display: block; }
 
 .banner { display: flex; align-items: center; gap: 10px; background: var(--orange-soft); border: 1px solid var(--orange); color: var(--text); border-radius: var(--rs); padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
@@ -173,7 +173,7 @@ nav.tabs button.active { color: var(--orange); }
 @media (min-width: 900px) {
   body { padding-bottom: 24px; padding-left: var(--rail-w); font-size: 15.5px; }
   .topbar { padding-left: 28px; }
-  main { max-width: 1180px; padding: 0 28px 40px; }
+  main { max-width: 1180px; padding: 8px 28px 40px; }
 
   nav.tabs { top: 0; bottom: 0; left: 0; right: auto; width: var(--rail-w); height: 100vh; height: 100dvh; flex-direction: column; justify-content: flex-start; padding: 88px 12px 20px; gap: 4px; border-top: 0; border-right: 1px solid var(--line); background: var(--ink); backdrop-filter: none; }
   nav.tabs button { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; width: 100%; }
@@ -319,7 +319,7 @@ nav.tabs button.active { color: var(--orange); }
 :root[data-ui="paper"] { --ink: #F3F4F9; --bg: #F3F4F9; --bg2: #FFFFFF; --card: #FFFFFF; --card2: #F7F8FC; --line: #C6CCDC; --line2: #B3BACD; --text: #15182A; --muted: #566079; --dim: #5E667D;
   --day: #8a5d00; --day-soft: rgba(217, 154, 0, .16); --cyan: #08766b; --cyan-soft: rgba(8, 118, 107, .12); --green: #177a42; --green-soft: rgba(23, 122, 66, .12); --night: #4656d6; --eve: #7d3fc8; --red: #c4283a; --red-soft: rgba(196, 40, 58, .1);
   --orange: #F28A1B; --orange2: #A24B00; --orange-soft: rgba(242, 138, 27, .14); --shadow: 0 6px 18px rgba(21, 24, 42, .08); color-scheme: light; }
-:root[data-ui="paper"] .topbar { background: linear-gradient(var(--bg) 75%, transparent); }
+:root[data-ui="paper"] .topbar { background: var(--bg); }
 
 /* Arcade: the family's 8-bit look — pixel headings and numbers, square notched panels, 2px borders, hard shadows, no blur or gradients */
 :root[data-ui="arcade"] { --bg: #12141F; --ink: #0d0f18; --bg2: #171a28; --card: #1B1E2D; --card2: #23273a; --line: #383E57; --line2: #4a5170; --text: #ECEEF7; --muted: #9CA3BE; --dim: #8D94AF;
@@ -982,7 +982,7 @@ textarea { font: inherit; }
 :root[data-ui="clean"] main > .view > h1, :root[data-ui="clean"] .td-head h1 { background-image: linear-gradient(100deg, #fff 30%, var(--sec) 100%); }
 
 /* top bar: brand in Unbounded with a squeezed calamansi */
-:root:not([data-ui="arcade"]) .topbar { background: linear-gradient(var(--bg) 40%, transparent); }
+:root:not([data-ui="arcade"]) .topbar { background: var(--bg); }
 :root:not([data-ui="arcade"]) .topbar .brand { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
 :root:not([data-ui="arcade"]) .topbar .brand .dot { width: 18px; height: 18px; background: radial-gradient(circle at 34% 30%, #f7ffd9 0 18%, #bef264 40%, #65a30d 78%); box-shadow: 0 0 0 3px rgba(190, 242, 100, .25), 0 4px 14px rgba(101, 163, 13, .45); }
 
@@ -1403,3 +1403,4 @@ html[data-lp-on] [data-lp="logo"] svg { opacity: 0 !important; }
 /* the sync sign: a ring while something waits, red when it failed, green only when all of it is on Drive */
 .sync.wait { background: transparent !important; box-shadow: inset 0 0 0 2.5px var(--orange, var(--amber, #d9822b)) !important; width: 10px !important; height: 10px !important; }
 .sync.bad { background: var(--red, #c0392b) !important; box-shadow: none; }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }   /* what scrolls by ends under the buttons, not behind them */
