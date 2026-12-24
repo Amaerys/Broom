@@ -78,7 +78,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - "Rota not loaded": Opus must have written `shifts.json`; `roster.js`, `calamansi.shifts`.
 
 ## Changes
-- 3.4.0 (23/12/2026): the logo plays when pressed (`logoplay.js`, made for all twelve apps from one source in the logo task: don't edit it here), and the name opens Today, or goes to its top.
+- 3.4.1 (23/12/2026): the logo plays when pressed (`logoplay.js`, made for all twelve apps from one source in the logo task: don't edit it here), and the name opens Today, or goes to its top.
 - 3.3.1 (23/12/2026): 32 faults a second reader found. Kept from it: a device is out of use as long as a danger on it has no professional's word, whatever its own record says (`M.withStop`, `M.thing`); edit sheets write onto the record as it is now, never the copy they opened with; `store.rebase` lets Undo leave in what a sync brought meanwhile; flatmates, rooms, list lines and checks merge one by one; "1,250" is a thousand; photos wait in a bin that empties at the next sync. `test/faults.mjs`.
 - 3.3 (23/12/2026): Coming up in Bills, lists (going away, moving in, moving out, somebody new, your own), the washing machine's clock, bills whose amount changes and what they were. `test/lists.mjs`.
 - 3.2 (23/12/2026): shared money: costs, bills and turns split between flatmates, one press when it is even, a message for the flat's group in English or Arabic; lines from Citrus's one box; `?do=cost`, `?do=take`, `?do=open&id=`. `test/money.mjs`, `test/onebox.mjs`.
@@ -91,3 +91,5 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 `docs/js/typing.js` is the same file in seven apps (Citrus tests it for all: `../citrus-maxima/test/typing.mjs`): a redraw goes between `holdTyping(el)` and its answer, and every new sheet calls `giveBack(box)`. Change it in all of them or in none.
 
 `docs/js/inbox.js` is the same file in Sudachi, Broom, MyLibrary and Zest: picks from Claude (`picks-<app>.json` in the Drive folder tagged `claude`, read only) as one line on Today with Add, See them, Not now and Undo. What was taken is kept in `settings['inbox:<file id>']`. Test for all four: `../citrus-maxima/test/inbox.mjs`.
+
+`docs/js/syncsign.js` (the same file in seven apps, test: `../citrus-maxima/test/sign.mjs`): the sync sign is green only when Drive has everything; a ring means not sent yet, red means the last try failed.
