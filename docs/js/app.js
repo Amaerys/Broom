@@ -45,7 +45,7 @@ import { onTurn } from './turn.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.6.0';
+export const VERSION = '3.6.1';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
