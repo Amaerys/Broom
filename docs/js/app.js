@@ -41,10 +41,11 @@ import { startUpdates, checkNow } from './updates.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { startLogoPlay } from './logoplay.js';
 import { keepTyping, holdTyping, giveBack } from './typing.js';
+import { onTurn } from './turn.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fromKey, addDays, startOfDay, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '3.5.0';
+export const VERSION = '3.6.0';
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';
 
@@ -125,7 +126,7 @@ async function boot() {
   });
   window.addEventListener('pagehide', flushRemoteSave);
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
-  let wide = matchMedia('(min-width: 1100px)').matches; addEventListener('resize', () => { const w = matchMedia('(min-width: 1100px)').matches; if (w !== wide) { wide = w; render(); } });
+  onTurn([900, 1200, 1600], render);   // Today chooses its columns when it is drawn
   renderSync(); window.broomUp?.();
 }
 function applyTiming() { D.setTiming(CZ.custom(S()).day); applyLook(); }

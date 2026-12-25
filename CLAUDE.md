@@ -79,6 +79,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - "Rota not loaded": Opus must have written `shifts.json`; `roster.js`, `calamansi.shifts`.
 
 ## Changes
+- 3.6.0 (25/12/2026): the tablet (Galaxy Tab S8 Ultra, 1480 x 924 CSS px sideways, 924 x 1480 upright, 735 or 985 in split screen): the last block of `app.css`, 900 to 1599 px or for fingers, so the phone and the large monitor keep their page; Today has two columns from 900 px; `turn.js` (the same file as in Citrus, Opus and Sudachi) redraws on turning and keeps typed words and the place. Look before a release: `citrus.citrusgrove.dev/lab?app=Broom&seed=busy&ref=<pushed commit>`, `against=<commit>` compares.
 - 3.4.1 (23/12/2026): the logo plays when pressed (`logoplay.js`, made for all twelve apps from one source in the logo task: don't edit it here), and the name opens Today, or goes to its top.
 - 3.3.1 (23/12/2026): 32 faults a second reader found. Kept from it: a device is out of use as long as a danger on it has no professional's word, whatever its own record says (`M.withStop`, `M.thing`); edit sheets write onto the record as it is now, never the copy they opened with; `store.rebase` lets Undo leave in what a sync brought meanwhile; flatmates, rooms, list lines and checks merge one by one; "1,250" is a thousand; photos wait in a bin that empties at the next sync. `test/faults.mjs`.
 - 3.3 (23/12/2026): Coming up in Bills, lists (going away, moving in, moving out, somebody new, your own), the washing machine's clock, bills whose amount changes and what they were. `test/lists.mjs`.

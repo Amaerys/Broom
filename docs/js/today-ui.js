@@ -113,10 +113,10 @@ function actionsCard() {
 }
 /** The two apps food and the car moved to: a quiet line, not cards. */
 const elsewhere = () => h('div', { class: 'td-else small muted' }, 'Food is in ', h('a', { href: OT.zestLink('today') }, 'Zest'), ', the car in ', h('a', { href: OT.autolimeLink('dash') }, 'Vehicular'), '.');
-/** One column on a phone; from 1100 px two that fill evenly, in your order, the picture of the flat first on the left. */
+/** One column on a phone; from 900 px two that fill evenly, in your order, the picture of the flat first on the left. */
 const WEIGHT = { 'today.flat': 9, 'today.chores': 6, 'today.rescue': 5, 'today.bills': 4, 'today.needs': 5 };
 function arrange(cards) {
-  if (cards.length < 2 || !matchMedia('(min-width: 1100px)').matches) return h('div', { class: 'td-cards' }, cards);
+  if (cards.length < 2 || !matchMedia('(min-width: 900px)').matches) return h('div', { class: 'td-cards' }, cards);
   const cols = [h('div', { class: 'td-col' }), h('div', { class: 'td-col' })], sum = [0, 0]; for (const c of cards) { const i = sum[0] <= sum[1] ? 0 : 1; cols[i].append(c); sum[i] += WEIGHT[c.dataset.fold || String(c.dataset.card || '').split('.').slice(0, 2).join('.')] || 3; }
   return h('div', { class: 'td-cards two' }, cols);
 }
