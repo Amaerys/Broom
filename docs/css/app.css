@@ -1011,7 +1011,7 @@ textarea { font: inherit; }
 :root:not([data-ui="arcade"]) input:focus-visible, :root:not([data-ui="arcade"]) select:focus-visible, :root:not([data-ui="arcade"]) textarea:focus-visible, :root:not([data-ui="arcade"]) .btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--sec) 60%, transparent); outline-offset: 2px; }
 
 /* the tab bar: a floating pill; each tab lights in its own colour */
-@media (max-width: 899px), (max-width: 969px) and (max-height: 599px) {   /* was 1099: from 900 px the menu is a rail, and the pill lay over the logo; a phone turned sideways keeps what it had */
+@media (max-width: 899px) {   /* was 1099: from 900 px the menu is a rail, and the pill lay over the logo and the name, on a phone turned sideways too */
   :root:not([data-ui="arcade"]) nav.tabs { left: 10px; right: 10px; bottom: calc(8px + var(--sab)); height: var(--nav-h); padding-bottom: 0; border-radius: 26px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg2) 88%, transparent); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .45); }
   :root:not([data-ui="arcade"]) body { padding-bottom: calc(var(--nav-h) + var(--sab) + 26px); }
 }
